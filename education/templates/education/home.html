@@ -1,18 +1,85 @@
 {% extends "base.html" %}
 {% block title %}首頁{% endblock %}
 {% block content %}
-{# ① 首頁：網站名稱與兩個主要入口 #}
+{% if today %}
+{# ================= 登入後：今天要做什麼 ================= #}
+<h1 class="greet">{{ user.username }}，你好</h1>
+<section class="card today">
+  <div class="today-head">
+    <h2>今天 {{ today.date|date:"n/j" }}（{{ today.weekday }}）</h2>
+  </div>
+  <div class="slots">
+    <div class="slot{% if today.morning %} done{% endif %}">
+      <span class="slot-name">☀️ 早上</span>
+      {% if today.morning %}<b>{{ today.morning.systolic }}/{{ today.morning.diastolic }}</b><small>✓ {{ today.morning.measured_at|time:"H:i" }} 已量</small>
+      {% else %}<b class="todo">還沒量</b><small>起床後</small>{% endif %}
+    </div>
+    <div class="slot{% if today.evening %} done{% endif %}">
+      <span class="slot-name">🌙 晚上</span>
+      {% if today.evening %}<b>{{ today.evening.systolic }}/{{ today.evening.diastolic }}</b><small>✓ {{ today.evening.measured_at|time:"H:i" }} 已量</small>
+      {% else %}<b class="todo">還沒量</b><small>睡前</small>{% endif %}
+    </div>
+  </div>
+  <p class="today-hint">{{ today.hint }}</p>
+  {% if today.action %}
+    <a class="btn btn-block btn-xl" href="{% url 'records:create' %}">＋ {{ today.action }}</a>
+  {% else %}
+    <a class="btn btn-outline btn-block" href="{% url 'records:create' %}">＋ 記錄一次血壓</a>
+  {% endif %}
+</section>
+
+{% if today.challenge %}
+<a class="card mini-722" href="{% url 'records:challenge' today.challenge.pk %}">
+  <span class="big">722</span>
+  <span class="t"><b>我的 722 週・第 {{ today.progress.today_no }} 天</b>
+    <small>已完成 {{ today.progress.done }} / {{ today.progress.total }} 次，還剩 {{ today.progress.remaining }} 次</small>
+    <span class="progress"><span style="width: {{ today.progress.percent }}%"></span></span></span>
+  <span class="go">›</span>
+</a>
+{% else %}
+<a class="card mini-722" href="{% url 'records:challenge_start' %}">
+  <span class="big">722</span>
+  <span class="t"><b>開始我的 722 週</b><small>連續 7 天、早晚各量一次，完成後可以列印給醫師看</small></span>
+  <span class="go">›</span>
+</a>
+{% endif %}
+
+{% if today.last and today.last.measured_at|date:'Ymd' != today.date|date:'Ymd' %}
+<p class="muted last-line">上次量測：{{ today.last.measured_at|date:"n/j H:i" }}　<b>{{ today.last.systolic }}/{{ today.last.diastolic }}</b> mmHg　心跳 {{ today.last.pulse }}　<a href="{% url 'records:list' %}">看全部紀錄 ›</a></p>
+{% endif %}
+
+<div class="quick-links">
+  <a href="{% url 'education:topics' %}"><span>📖</span>複習怎麼量</a>
+  <a href="{% url 'education:checklist' %}"><span>✅</span>量測前檢查</a>
+  <a href="{% url 'education:quiz_start' %}"><span>❓</span>小測驗</a>
+</div>
+
+{% else %}
+{# ================= 還沒登入：照順序三個步驟 ================= #}
 <section class="hero">
   <div class="hero-art">{% include "education/illus/hero.html" %}</div>
   <h1>居家量血壓小幫手</h1>
-  <p class="tagline">讓居家量測更容易理解，也讓每日血壓紀錄更有條理。</p>
+  <p class="tagline">跟著三個步驟，學會在家正確量血壓、記錄下來。</p>
 </section>
 
-<div class="entry">
-  <a class="btn btn-block" href="{% url 'education:topics' %}">📖 開始學習</a>
-  <a class="btn btn-outline btn-block" href="{% url 'records:create' %}">✍️ 記錄血壓</a>
-  <a class="btn btn-outline btn-block" href="{% url 'records:list' %}">📈 我的紀錄</a>
-</div>
+<ol class="steps3">
+  <li>
+    <span class="n">1</span>
+    <div><b>學怎麼量</b><small>4 個主題，看圖學正確量法，約 3 分鐘</small></div>
+    <a class="btn btn-sm" href="{% url 'education:topics' %}">開始</a>
+  </li>
+  <li>
+    <span class="n">2</span>
+    <div><b>小測驗</b><small>{{ quiz_count }} 題，確認自己記住了</small></div>
+    <a class="btn btn-outline btn-sm" href="{% url 'education:quiz_start' %}">測驗</a>
+  </li>
+  <li>
+    <span class="n">3</span>
+    <div><b>開始記錄</b><small>註冊帳號，記錄每天的血壓</small></div>
+    <a class="btn btn-outline btn-sm" href="{% url 'accounts:signup' %}">註冊</a>
+  </li>
+</ol>
+<p style="text-align:center" class="muted">已經有帳號了？<a href="{% url 'accounts:login' %}">登入</a></p>
 
 <section class="card card-soft">
   <h2>國健署「722」居家量測原則</h2>
@@ -22,19 +89,5 @@
     <div><b>2</b><span>每次 2 遍<br>取平均</span></div>
   </div>
 </section>
-
-<section class="card">
-  <h2>回家後這樣用</h2>
-  <ol class="flow">
-    <li><span>選一個衛教主題，看圖學正確量法</span></li>
-    <li><span>做 5 題小測驗，確認自己記住了</span></li>
-    <li><span>量之前，用檢查清單逐項確認</span></li>
-    <li><span>輸入血壓，回看歷史紀錄與趨勢</span></li>
-  </ol>
-  <p class="muted" style="margin-top:12px">不必一次讀完，想看哪一步就點哪個主題。</p>
-  <div class="btn-row">
-    <a class="btn btn-outline btn-sm" href="{% url 'education:quiz_start' %}">做小測驗</a>
-    <a class="btn btn-outline btn-sm" href="{% url 'education:checklist' %}">量測前檢查清單</a>
-  </div>
-</section>
+{% endif %}
 {% endblock %}

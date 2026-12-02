@@ -13,7 +13,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from .content import SOURCE_722, TOPIC_BY_SLUG, TOPICS
+from .content import SOURCE_722, TOPIC_BY_SLUG, TOPICS, review_topic
 from .forms import ChecklistForm
 from .models import Question
 
@@ -25,7 +25,57 @@ CHECKLIST_VALID_SECONDS = 60 * 60
 # ① 首頁
 # ------------------------------------------------------------------
 def home(request):
-    return render(request, "education/home.html", {"topics": TOPICS})
+    ctx = {"topics": TOPICS, "quiz_count": Question.objects.count()}
+    if request.user.is_authenticated:
+        ctx["today"] = _today_summary(request.user)
+    return render(request, "education/home.html", ctx)
+
+
+def _today_summary(user):
+    """
+    登入後首頁的「今天」卡片：今天早上、晚上量了沒、上次數值、下一步該做什麼
+    （延後 import，避免 education 與 records 互相 import）
+    """
+    from django.utils import timezone
+
+    from records.models import BloodPressureRecord, Challenge722
+    from records.progress import compute_progress
+
+    Period = BloodPressureRecord.Period
+    now = timezone.localtime()
+    today = now.date()
+    mine = BloodPressureRecord.objects.filter(user=user)
+    todays = list(mine.filter(measured_at__date=today).order_by("measured_at"))
+    morning = [r for r in todays if r.period == Period.MORNING]
+    evening = [r for r in todays if r.period == Period.EVENING]
+
+    # 下一步：依現在時間與今天完成狀況，決定首頁大按鈕要說什麼
+    h = now.hour
+    if 4 <= h < 12 and not morning:
+        action, hint = "量早上的血壓", "起床後、上完廁所，靜坐 5 分鐘再量"
+    elif (h >= 18 or h < 4) and not evening:
+        action, hint = "量晚上的血壓", "睡前量，量之前先靜坐 5 分鐘"
+    elif morning and evening:
+        action, hint = None, "今天早晚都量好了，明天繼續保持！"
+    elif not evening:
+        action, hint = None, "晚上睡前記得再量一次"
+    else:
+        action, hint = None, "明天起床後記得量"
+
+    ch = Challenge722.objects.filter(user=user).first()
+    active = ch if ch and not ch.is_finished(today) else None
+    return {
+        "date": today,
+        "weekday": "一二三四五六日"[today.weekday()],
+        "morning": morning[-1] if morning else None,
+        "evening": evening[-1] if evening else None,
+        "last": mine.first(),  # ordering = -measured_at
+        "action": action,
+        "hint": hint,
+        "challenge": active,
+        "progress": compute_progress(user, active.start_date) if active else None,
+        "has_any": mine.exists(),
+    }
 
 
 # ------------------------------------------------------------------
@@ -38,6 +88,7 @@ def topic_list(request):
         "topics": topics,
         "done_count": len(done & set(TOPIC_BY_SLUG)),
         "total": len(TOPICS),
+        "quiz_count": Question.objects.count(),
     })
 
 
@@ -111,7 +162,7 @@ def quiz_question(request, order):
         prev = quiz["answers"][str(order)]
         selected, is_correct = prev["label"], prev["correct"]
 
-    topic = TOPIC_BY_SLUG.get(question.topic_slug)
+    topic = review_topic(question.topic_slug)
     return render(request, "education/quiz_question.html", {
         "question": question,
         "choices": question.choices.all(),
@@ -134,7 +185,7 @@ def quiz_result(request):
     rows = []
     for q in questions:
         a = answers.get(str(q.order))
-        topic = TOPIC_BY_SLUG.get(q.topic_slug)
+        topic = review_topic(q.topic_slug)
         rows.append({
             "question": q,
             "answered": a is not None,

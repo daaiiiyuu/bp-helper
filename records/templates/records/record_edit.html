@@ -16,4 +16,5 @@
   {% if record.readings_count == 2 %}<p class="muted" style="font-size:.85rem">這筆是兩遍的平均值。</p>{% endif %}
   <button class="btn btn-block" type="submit">儲存修改</button>
 </form>
+<p style="text-align:center"><a href="{% url 'records:delete' record.pk %}" style="color:#b93a32">刪除這筆紀錄</a></p>
 {% endblock %}

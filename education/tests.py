@@ -128,3 +128,63 @@ class AccountTests(TestCase):
         self.assertRedirects(r, reverse("education:home"))
         self.assertFalse(User.objects.filter(username="amy").exists())
         self.assertEqual(BloodPressureRecord.objects.count(), 0)
+
+
+class HomeTodayTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("amy", password="Bp-722-check")
+
+    def test_anonymous_sees_three_steps(self):
+        r = self.client.get(reverse("education:home"))
+        self.assertContains(r, "學怎麼量")
+        self.assertNotIn("today", r.context)
+
+    def test_logged_in_today_card(self):
+        from django.utils import timezone
+        from records.models import BloodPressureRecord
+        self.client.login(username="amy", password="Bp-722-check")
+        r = self.client.get(reverse("education:home"))
+        self.assertIsNone(r.context["today"]["morning"])
+        BloodPressureRecord.objects.create(user=self.user, measured_at=timezone.now(), period="morning",
+                                           systolic=118, diastolic=76, pulse=70)
+        r = self.client.get(reverse("education:home"))
+        self.assertEqual(r.context["today"]["morning"].systolic, 118)
+        self.assertContains(r, "118/76")
+
+    def test_nav_highlight(self):
+        self.assertEqual(self.client.get(reverse("education:topics")).context["nav_active"], "learn")
+        self.assertEqual(self.client.get(reverse("education:quiz_start"), follow=True).context["nav_active"], "learn")
+        self.client.login(username="amy", password="Bp-722-check")
+        self.assertEqual(self.client.get(reverse("records:create")).context["nav_active"], "record")
+        self.assertEqual(self.client.get(reverse("records:list")).context["nav_active"], "records")
+        self.assertEqual(self.client.get(reverse("accounts:settings")).context["nav_active"], "me")
+
+
+class QuizRefreshTests(TestCase):
+    """0003_refresh_quiz 與複習主題對應"""
+
+    def test_migrated_db_has_current_quiz(self):
+        # 測試資料庫會跑完全部 migration（0002 → 0003），題目應該是 0002 的 QUIZ，而且沒有重複
+        from importlib import import_module
+        quiz = import_module("education.migrations.0002_seed_quiz").QUIZ
+        self.assertEqual(Question.objects.count(), len(quiz))
+        self.assertEqual(sorted(Question.objects.values_list("order", flat=True)),
+                         sorted(q["order"] for q in quiz))
+
+    def test_review_topic_alias(self):
+        from .content import review_topic
+        self.assertEqual(review_topic("record")["slug"], "steps")
+        self.assertEqual(review_topic("prepare")["slug"], "prepare")
+        self.assertIsNone(review_topic("lifestyle"))
+
+    def test_wrong_answer_on_unmapped_topic_has_no_review_button(self):
+        q = Question.objects.filter(topic_slug="lifestyle").first()
+        if q is None:
+            self.skipTest("題庫沒有 lifestyle 題目")
+        self.client.get(reverse("education:quiz_start"))
+        wrong = q.choices.filter(is_correct=False).first()
+        r = self.client.post(reverse("education:quiz_question", args=[q.order]), {"choice": wrong.label})
+        self.assertContains(r, "再複習一下")
+        self.assertNotContains(r, "返回重新複習")
+        self.assertEqual(self.client.get(reverse("education:home")).context["quiz_count"], len(
+            __import__("importlib").import_module("education.migrations.0002_seed_quiz").QUIZ))

@@ -1,14 +1,11 @@
 {% extends "base.html" %}
 {% block title %}我的紀錄{% endblock %}
 {% block content %}
-{# ⑥ 歷史紀錄：722 進度、趨勢圖、依日期篩選 #}
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-  <h1 style="margin:0">我的血壓紀錄</h1>
-  <a class="btn btn-sm" href="{% url 'records:create' %}">＋ 新增</a>
-</div>
+{# ⑥ 歷史紀錄：最常用的放上面 → 722 進度、依日期分組的紀錄、趨勢圖；篩選與匯出平常收起來 #}
+<h1>我的血壓紀錄</h1>
 
 {# 722 面板：進行中 / 剛完成 / 尚未開始（顯示最近 7 天） #}
-<section class="card" style="margin-top:14px">
+<section class="card">
   {% if panel == "active" %}
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
       <h2 style="margin:0">我的 722 週{% if progress.today_no %}・第 {{ progress.today_no }} 天{% endif %}</h2>
@@ -44,6 +41,33 @@
   {% endif %}
 </section>
 
+<section class="card">
+  <h2>{% if is_filtered %}篩選結果{% else %}最近的紀錄{% endif %} <small class="muted">（共 {{ total }} 筆）</small></h2>
+  {% for r in page %}
+    {% ifchanged r.measured_at|date:"Y-m-d" %}<h3 class="day-head">{{ r.measured_at|date:"n/j" }}<small>{{ r.measured_at|date:"l" }}</small></h3>{% endifchanged %}
+    <div class="rec">
+      <div class="when"><b>{% if r.period == 'morning' %}☀️ 早上{% elif r.period == 'evening' %}🌙 晚上{% else %}🕒 其他{% endif %}</b>{{ r.measured_at|date:"H:i" }}</div>
+      <div class="val">
+        <b>{{ r.systolic }}/{{ r.diastolic }}</b> <small class="muted" style="display:inline">mmHg</small>
+        <small class="muted">心跳 {{ r.pulse }}・{% if r.readings_count == 2 %}2 遍平均{% else %}量 1 遍{% endif %}{% if r.note %}・{{ r.note }}{% endif %}</small>
+      </div>
+      <a class="rec-edit" href="{% url 'records:edit' r.pk %}" aria-label="修改或刪除這筆紀錄">修改</a>
+    </div>
+  {% empty %}
+  <div class="empty">
+    {% if is_filtered %}這段期間沒有紀錄。{% else %}還沒有任何紀錄。<br><br><a class="btn" href="{% url 'records:create' %}">＋ 量第一次血壓</a>{% endif %}
+  </div>
+  {% endfor %}
+
+  {% if page.has_other_pages %}
+  <div class="pager">
+    {% if page.has_previous %}<a class="btn btn-outline btn-sm" href="?{% if query %}{{ query }}&{% endif %}page={{ page.previous_page_number }}">‹ 較新</a>{% endif %}
+    <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-outline btn-sm" href="?{% if query %}{{ query }}&{% endif %}page={{ page.next_page_number }}">較舊 ›</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+
 <section class="card chart">
   <h2>血壓趨勢</h2>
   {% if chart %}
@@ -69,9 +93,9 @@
   {% endif %}
 </section>
 
-<section class="card">
-  <h2>依日期篩選</h2>
-  <form method="get" class="filter">
+<details class="card filter-box"{% if is_filtered or filter_form.errors %} open{% endif %}>
+  <summary><b>🔍 篩選日期・匯出 CSV</b></summary>
+  <form method="get" class="filter" style="margin-top:12px">
     <div class="field" style="margin:0"><label for="id_start">開始日期</label>{{ filter_form.start }}</div>
     <div class="field" style="margin:0"><label for="id_end">結束日期</label>{{ filter_form.end }}</div>
     {% if filter_form.non_field_errors %}<div style="grid-column:1/-1">{{ filter_form.non_field_errors }}</div>{% endif %}
@@ -81,34 +105,5 @@
       <a class="btn btn-outline btn-sm" href="{% url 'records:export' %}{% if query %}?{{ query }}{% endif %}">匯出 CSV</a>
     </div>
   </form>
-</section>
-
-<section class="card">
-  <h2>紀錄列表 <small class="muted">（共 {{ total }} 筆）</small></h2>
-  {% for r in page %}
-  <div class="rec">
-    <div class="when"><b>{{ r.measured_at|date:"m/d" }}</b>{{ r.measured_at|date:"H:i" }}<br>{{ r.get_period_display|slice:":2" }}</div>
-    <div class="val">
-      <b>{{ r.systolic }}/{{ r.diastolic }}</b> <small class="muted" style="display:inline">mmHg</small>
-      <small class="muted">心跳 {{ r.pulse }}・{% if r.readings_count == 2 %}兩遍平均{% else %}單次{% endif %}{% if r.note %}・{{ r.note }}{% endif %}</small>
-    </div>
-    <div class="ops">
-      <a href="{% url 'records:edit' r.pk %}">修改</a>
-      <a href="{% url 'records:delete' r.pk %}" style="color:#b93a32">刪除</a>
-    </div>
-  </div>
-  {% empty %}
-  <div class="empty">
-    {% if is_filtered %}這段期間沒有紀錄。{% else %}還沒有任何紀錄。<br><br><a class="btn" href="{% url 'records:create' %}">記錄第一筆血壓</a>{% endif %}
-  </div>
-  {% endfor %}
-
-  {% if page.has_other_pages %}
-  <div class="pager">
-    {% if page.has_previous %}<a class="btn btn-outline btn-sm" href="?{% if query %}{{ query }}&{% endif %}page={{ page.previous_page_number }}">‹ 較新</a>{% endif %}
-    <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a class="btn btn-outline btn-sm" href="?{% if query %}{{ query }}&{% endif %}page={{ page.next_page_number }}">較舊 ›</a>{% endif %}
-  </div>
-  {% endif %}
-</section>
+</details>
 {% endblock %}

@@ -3,7 +3,7 @@ Quiz 題庫的資料結構。
 
 題目放在資料庫裡（而不是寫死在程式），
 衛教人員可以直接從 /admin 後台新增或修改題目。
-預設 5 題由 migrations/0002_seed_quiz.py 自動建立。
+預設題庫（30 題）寫在 migrations/0002_seed_quiz.py；已經建好的資料庫由 0003_refresh_quiz.py 更新。
 """
 from django.db import models
 

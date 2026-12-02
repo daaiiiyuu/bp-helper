@@ -136,3 +136,18 @@ CHECKLIST_ITEMS = [
     ("cuff_ok", "壓脈帶中心約與心臟同高，鬆緊約可放入兩根手指"),
     ("quiet", "量測時不說話、不移動"),
 ]
+
+
+# ---------------------------------------------------------------
+# Quiz 答錯時「返回重新複習」要跳去哪個主題
+# 題庫（migrations/0002_seed_quiz.py）裡有些題目的分類不是上面四個主題，
+# 這裡對應到最相關的主題；對應不到的（例如 care、lifestyle）就不顯示複習按鈕。
+# ---------------------------------------------------------------
+REVIEW_TOPIC_ALIASES = {
+    "record": "steps",  # 記錄血壓 → 量測步驟（最後一頁「記錄下來，就醫時帶給醫師看」）
+}
+
+
+def review_topic(slug):
+    """依題目的 topic_slug 找到可複習的衛教主題；找不到回傳 None"""
+    return TOPIC_BY_SLUG.get(REVIEW_TOPIC_ALIASES.get(slug, slug))

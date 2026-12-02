@@ -1,53 +1,103 @@
 {% extends "base.html" %}
-{% block title %}輸入血壓{% endblock %}
+{% block title %}量血壓{% endblock %}
 {% block content %}
-{# ⑤ 輸入血壓：先完成檢查清單，再填數值 #}
-<h1>輸入血壓</h1>
-<form method="post" novalidate>
+{% comment %}
+  分步引導：① 準備 → ② 第 1 遍 → ③ 第 2 遍 → ④ 確認儲存
+  有 JavaScript 時一次只顯示一步；沒有 JavaScript 時四步全部攤開，一樣可以送出。
+  驗證仍以伺服器（records/forms.py）為準，這裡的檢查只是讓使用者早點知道哪裡沒填好。
+{% endcomment %}
+<form method="post" id="rec-form" class="wizard" novalidate>
   {% csrf_token %}
-  {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
 
-  <section class="card">
-    <div class="step-head"><span class="n">1</span><h2>量測前檢查</h2></div>
+  <ol class="stepper js-only" aria-label="步驟">
+    <li data-goto="1"><span>1</span>準備</li>
+    <li data-goto="2"><span>2</span>第 1 遍</li>
+    <li data-goto="3"><span>3</span>第 2 遍</li>
+    <li data-goto="4"><span>4</span>儲存</li>
+  </ol>
+
+  {% if form.non_field_errors %}<div class="form-errors" data-error-step="3">{{ form.non_field_errors }}</div>{% endif %}
+
+  {# ---------------- ① 準備 ---------------- #}
+  <section class="wstep card" data-step="1">
+    <h1 class="wtitle">量之前，先準備好</h1>
     {% if checklist_mode == "none" %}
-      <div class="done-banner">✓ 量測前檢查清單已完成</div>
+      <div class="done-banner">✓ 剛剛已完成量測前檢查</div>
     {% elif checklist_mode == "quick" %}
-      {# 熟練模式：已有 3 筆以上完成檢查的紀錄，改成一鍵確認，清單收合可展開 #}
       {% with f=form.checklist_fields.0 %}
-      <label class="check-item{% if f.errors %} has-error{% endif %}">{{ f }}<span><b>{{ f.label }}</b></span></label>
+      <label class="check-item check-big{% if f.errors %} has-error{% endif %}">{{ f }}<span><b>{{ f.label }}</b></span></label>
       {{ f.errors }}
       {% endwith %}
       <details class="quick-list">
-        <summary>看看要準備哪些事（{{ checklist_items|length }} 項）</summary>
+        <summary>要準備哪些事？（{{ checklist_items|length }} 項）</summary>
         <ul>{% for key, label in checklist_items %}<li>{{ label }}</li>{% endfor %}</ul>
       </details>
     {% else %}
-      <p class="muted">每一項都打勾後才能儲存。<small>（熟練後會改成一鍵確認）</small></p>
+      <p class="muted">逐項確認，全部打勾就可以開始量。</p>
       <ul class="checklist">
         {% for f in form.checklist_fields %}
         <li><label class="check-item{% if f.errors %} has-error{% endif %}">{{ f }}<span>{{ f.label }}</span></label></li>
         {% endfor %}
       </ul>
-      {% if form.errors and form.checklist_fields.0.errors %}<ul class="errorlist"><li>還有檢查項目沒打勾</li></ul>{% endif %}
+      {% if form.checklist_fields.0.errors %}<ul class="errorlist"><li>還有項目沒打勾</li></ul>{% endif %}
     {% endif %}
+    <p class="step-msg" role="alert"></p>
+    <div class="wnav js-only">
+      <button type="button" class="btn btn-block btn-xl" data-next>準備好了，開始量 ›</button>
+    </div>
   </section>
 
-  <section class="card">
-    <div class="step-head"><span class="n">2</span><h2>量測時間</h2></div>
+  {# ---------------- ② 第 1 遍 ---------------- #}
+  <section class="wstep card" data-step="2">
+    <h1 class="wtitle">量第 1 遍</h1>
+    <p class="muted">按下血壓計開始鍵，量完後照著螢幕上的數字填入。</p>
+    <div class="reading-layout">
+      {% include "records/_monitor.html" with n="1" %}
+      <div class="reading-inputs">
+        {% include "records/_reading_inputs.html" with s=form.systolic_1 d=form.diastolic_1 p=form.pulse_1 %}
+      </div>
+    </div>
+    <p class="step-msg" role="alert"></p>
+    <div class="wnav js-only">
+      <button type="button" class="btn btn-outline" data-prev>‹ 上一步</button>
+      <button type="button" class="btn" data-next>下一步 ›</button>
+    </div>
+  </section>
 
-    {# 預設：自動使用按下「儲存」那一刻的時間，不用手打 #}
+  {# ---------------- ③ 第 2 遍 ---------------- #}
+  <section class="wstep card" data-step="3">
+    <h1 class="wtitle">再量第 2 遍</h1>
+    <p class="muted">722 原則：每次量 2 遍取平均。保持坐好，再按一次開始鍵。</p>
+    <div class="reading-layout">
+      {% include "records/_monitor.html" with n="2" %}
+      <div class="reading-inputs">
+        {% include "records/_reading_inputs.html" with s=form.systolic_2 d=form.diastolic_2 p=form.pulse_2 %}
+      </div>
+    </div>
+    <p class="step-msg" role="alert"></p>
+    <div class="wnav js-only">
+      <button type="button" class="btn btn-outline" data-prev>‹ 上一步</button>
+      <button type="button" class="btn" data-next>下一步 ›</button>
+    </div>
+    <button type="button" class="link-skip js-only" data-skip>這次只量 1 遍，跳過 ›</button>
+  </section>
+
+  {# ---------------- ④ 確認儲存 ---------------- #}
+  <section class="wstep card" data-step="4">
+    <h1 class="wtitle">確認並儲存</h1>
+    <div class="summary js-only" aria-live="polite">
+      <small id="sum-label">這次的血壓</small>
+      <div class="sum-bp"><b id="sum-bp">—</b> <span>mmHg</span></div>
+      <div class="sum-pulse">心跳 <b id="sum-pulse">—</b> 次/分</div>
+    </div>
+
+    {# 量測時間：預設自動使用按下「儲存」那一刻的時間 #}
     <div class="time-box">
       <div class="now-clock">
         <span class="now-icon" aria-hidden="true">🕒</span>
-        <div>
-          <b id="now-text">{{ now|date:"Y/m/d H:i" }}</b>
-          <small class="muted">儲存時自動記錄當下時間</small>
-        </div>
+        <div><b id="now-text">{{ now|date:"Y/m/d H:i" }}</b><small class="muted">儲存時自動記錄當下時間</small></div>
       </div>
-
-      <label class="toggle">
-        {{ form.backfill }}<span>{{ form.backfill.label }}</span>
-      </label>
+      <label class="toggle">{{ form.backfill }}<span>{{ form.backfill.label }}</span></label>
       <div class="backfill-field field">
         <label for="{{ form.measured_at.id_for_label }}">{{ form.measured_at.label }}</label>
         {{ form.measured_at }}{{ form.measured_at.errors }}
@@ -60,45 +110,116 @@
       <div class="radio-row" id="period-row">{{ form.period }}</div>{{ form.period.errors }}
       <div class="help">已依時間自動選好，有需要可以自己改。</div>
     </div>
-  </section>
-
-  <section class="card">
-    <div class="step-head"><span class="n">3</span><h2>輸入數值</h2></div>
-    <p class="muted">722 原則：每次量 2 遍。兩遍都填，系統會自動取平均。</p>
-    <table class="readings">
-      <thead><tr><th></th><th>收縮壓<br><small>mmHg</small></th><th>舒張壓<br><small>mmHg</small></th><th>心跳<br><small>次/分</small></th></tr></thead>
-      <tbody>
-      {% for name, s, d, p in form.reading_rows %}
-        <tr>
-          <th class="row-h">{{ name }}{% if forloop.first %}<br><small class="muted">必填</small>{% else %}<br><small class="muted">建議填</small>{% endif %}</th>
-          <td>{{ s }}{{ s.errors }}</td><td>{{ d }}{{ d.errors }}</td><td>{{ p }}{{ p.errors }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    <p class="muted" style="font-size:.85rem;margin-top:6px">收縮壓是血壓計上面較大的數字，舒張壓是下面較小的數字。</p>
     <div class="field">
       <label for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
       {{ form.note }}{{ form.note.errors }}
     </div>
-  </section>
 
-  <button type="submit" class="btn btn-block">儲存紀錄</button>
+    <div class="wnav">
+      <button type="button" class="btn btn-outline js-only" data-prev>‹ 上一步</button>
+      <button type="submit" class="btn btn-xl">✓ 儲存紀錄</button>
+    </div>
+  </section>
 </form>
 
 <script>
-/* 量測時間自動化（沒有 JavaScript 也能正常儲存，這裡只是讓畫面更即時）
-   1. 時鐘每 15 秒更新一次
-   2. 依時間自動選「早上／晚上／其他」，使用者手動點過時段就不再自動改 */
 (function () {
-  const clock = document.getElementById("now-text");
-  const backfill = document.getElementById("id_backfill");
-  const dt = document.getElementById("id_measured_at");
-  const radios = document.querySelectorAll('#period-row input[type=radio]');
-  let periodTouched = {{ form.is_bound|yesno:"true,false" }};
-  const week = "日一二三四五六";
-  const pad = n => String(n).padStart(2, "0");
+  const form = document.getElementById("rec-form");
+  const steps = [...form.querySelectorAll(".wstep")];
+  const dots = [...form.querySelectorAll(".stepper li")];
+  const $ = id => document.getElementById(id);
+  let current = 1;
+  form.classList.add("js");  // 有 JS 才切換成一步一頁
 
+  /* ---------- 換頁 ---------- */
+  function show(n, focus = true) {
+    current = n;
+    steps.forEach(s => s.classList.toggle("current", +s.dataset.step === n));
+    dots.forEach((d, i) => { d.classList.toggle("on", i + 1 === n); d.classList.toggle("done", i + 1 < n); });
+    if (n === 4) updateSummary();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    const first = steps[n - 1].querySelector("input[type=number]");
+    if (focus && first && !first.value) setTimeout(() => first.focus(), 250);
+  }
+
+  /* ---------- 每一步的檢查 ---------- */
+  const val = name => form.elements[name] ? form.elements[name].value.trim() : "";
+  function readingOK(n, optional) {
+    const names = ["systolic_" + n, "diastolic_" + n, "pulse_" + n];
+    const vals = names.map(val);
+    if (optional && vals.every(v => v === "")) return "";
+    for (const name of names) {
+      const el = form.elements[name];
+      if (el.value.trim() === "") return "請填寫" + el.closest(".num-field").querySelector("b").textContent;
+      if (!el.checkValidity()) return el.closest(".num-field").querySelector("b").textContent + "的數字不太對，請再確認";
+    }
+    if (+vals[0] <= +vals[1]) return "收縮壓（最上面）應該比舒張壓（中間）大，請再確認";
+    return "";
+  }
+  function check(n) {
+    if (n === 1) {
+      const boxes = [...steps[0].querySelectorAll("input[type=checkbox]")];
+      return boxes.every(b => b.checked) ? "" : "還有項目沒打勾喔";
+    }
+    if (n === 2) return readingOK(1, false);
+    if (n === 3) return readingOK(2, true);
+    return "";
+  }
+  function tryNext() {
+    const msg = check(current);
+    steps[current - 1].querySelector(".step-msg").textContent = msg;
+    if (!msg) show(current + 1);
+  }
+  form.querySelectorAll("[data-next]").forEach(b => b.addEventListener("click", tryNext));
+  form.querySelectorAll("[data-prev]").forEach(b => b.addEventListener("click", () => show(current - 1)));
+  form.querySelector("[data-skip]").addEventListener("click", () => {
+    ["systolic_2", "diastolic_2", "pulse_2"].forEach(n => { form.elements[n].value = ""; syncMonitor(n); });
+    show(4);
+  });
+  // 上方步驟點：只能回到前面的步驟
+  dots.forEach((d, i) => d.addEventListener("click", () => { if (i + 1 < current) show(i + 1); }));
+
+  // 在數字框按 Enter：跳到下一格，最後一格就按「下一步」（不要直接送出表單）
+  form.querySelectorAll(".wstep input[type=number]").forEach(inp => {
+    inp.setAttribute("enterkeyhint", "next");
+    inp.addEventListener("keydown", e => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const all = [...steps[current - 1].querySelectorAll("input[type=number]")];
+      const i = all.indexOf(inp);
+      if (i < all.length - 1) all[i + 1].focus(); else tryNext();
+    });
+  });
+
+  /* ---------- 血壓計示意圖：輸入時同步顯示、正在填的那行亮起來 ---------- */
+  function syncMonitor(name) {
+    const t = form.querySelector(`[data-val="${name}"]`);
+    if (t) t.textContent = val(name) || "---";
+  }
+  form.querySelectorAll(".reading-inputs input").forEach(inp => {
+    const row = () => form.querySelector(`[data-row="${inp.name}"]`);
+    inp.addEventListener("input", () => syncMonitor(inp.name));
+    inp.addEventListener("focus", () => row() && row().classList.add("on"));
+    inp.addEventListener("blur", () => row() && row().classList.remove("on"));
+    syncMonitor(inp.name);
+  });
+
+  /* ---------- ④ 摘要：兩遍取平均（Math.round 與伺服器的四捨五入一致） ---------- */
+  function updateSummary() {
+    const has2 = ["systolic_2", "diastolic_2", "pulse_2"].every(n => val(n) !== "");
+    const avg = k => has2 ? Math.round((+val(k + "_1") + +val(k + "_2")) / 2) : +val(k + "_1");
+    if (!val("systolic_1")) return;
+    $("sum-bp").textContent = avg("systolic") + " / " + avg("diastolic");
+    $("sum-pulse").textContent = avg("pulse");
+    $("sum-label").textContent = has2 ? "這次的血壓（2 遍平均）" : "這次的血壓（只量 1 遍）";
+  }
+
+  /* ---------- 量測時間：時鐘、補登、依時間自動選時段 ---------- */
+  const clock = $("now-text"), backfill = $("id_backfill"), dt = $("id_measured_at");
+  const radios = form.querySelectorAll('#period-row input[type=radio]');
+  const box = form.querySelector(".time-box");
+  let periodTouched = {{ form.is_bound|yesno:"true,false" }};
+  const week = "日一二三四五六", pad = n => String(n).padStart(2, "0");
   function guessPeriod(d) {            // 與 records/forms.py 的 guess_period() 規則相同
     const h = d.getHours();
     if (h >= 4 && h < 12) return "morning";
@@ -114,19 +235,19 @@
     clock.textContent = `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}（${week[d.getDay()]}）${pad(d.getHours())}:${pad(d.getMinutes())}`;
     if (!backfill.checked) setPeriod(d);
   }
+  const sync = () => box.classList.toggle("is-backfill", backfill.checked);  // 給不支援 :has() 的舊瀏覽器
   radios.forEach(r => r.addEventListener("change", () => { periodTouched = true; }));
   dt.addEventListener("change", () => setPeriod(new Date(dt.value)));
-  const box = document.querySelector(".time-box");
-  const sync = () => box.classList.toggle("is-backfill", backfill.checked);  // 給不支援 :has() 的舊瀏覽器
-  sync();
-  backfill.addEventListener("change", () => {
-    sync();
-    if (backfill.checked) { dt.focus(); setPeriod(new Date(dt.value)); } else { tick(); }
-  });
-  // 補登欄位不能選未來時間
+  backfill.addEventListener("change", () => { sync(); if (backfill.checked) { dt.focus(); setPeriod(new Date(dt.value)); } else tick(); });
   dt.max = (() => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; })();
-  tick();
-  setInterval(tick, 15000);
+  sync(); tick(); setInterval(tick, 15000);
+
+  /* ---------- 伺服器回傳錯誤時，直接打開有錯的那一步 ---------- */
+  let start = 1;
+  const errStep = steps.find(s => s.querySelector(".errorlist"));
+  if (errStep) start = +errStep.dataset.step;
+  else if (form.querySelector("[data-error-step]")) start = 3;
+  show(start, false);
 })();
 </script>
 {% endblock %}

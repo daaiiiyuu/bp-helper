@@ -20,28 +20,26 @@
         <button type="button" class="link-btn" data-toggle-bigtext aria-label="切換大字模式">
           <span class="aa">Aa</span> <span data-bigtext-state>大字</span>
         </button>
-        {% if user.is_authenticated %}
-          <a class="who" href="{% url 'accounts:settings' %}">👤 {{ user.username }}</a>
-        {% else %}
+        {% if not user.is_authenticated %}
           <a class="topbar-login" href="{% url 'accounts:login' %}">登入</a>
         {% endif %}
       </div>
     </div>
   </header>
 
-  {# 主要功能導覽：手機固定在底部，電腦版在頂部列下方 #}
-  {% with url=request.resolver_match.namespace %}
+  {# 主要功能導覽：手機固定在底部（中間是突出的「量血壓」），電腦版在頂部列下方 #}
   <nav class="tabbar" aria-label="主要功能">
-    <a href="{% url 'education:topics' %}" class="{% if request.resolver_match.url_name == 'topics' or request.resolver_match.url_name == 'topic' or request.resolver_match.url_name == 'topic_step' %}on{% endif %}">
-      <span aria-hidden="true">📖</span>衛教</a>
-    <a href="{% url 'education:quiz_start' %}" class="{% if 'quiz' in request.resolver_match.url_name %}on{% endif %}">
-      <span aria-hidden="true">✅</span>測驗</a>
-    <a href="{% url 'records:create' %}" class="{% if request.resolver_match.url_name == 'create' or request.resolver_match.url_name == 'checklist' %}on{% endif %}">
-      <span aria-hidden="true">✍️</span>記錄血壓</a>
-    <a href="{% url 'records:list' %}" class="{% if url == 'records' and request.resolver_match.url_name != 'create' %}on{% endif %}">
-      <span aria-hidden="true">📈</span>我的紀錄</a>
+    <a href="{% url 'education:home' %}" class="{% if nav_active == 'home' %}on{% endif %}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>首頁</a>
+    <a href="{% url 'education:topics' %}" class="{% if nav_active == 'learn' %}on{% endif %}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg>學習</a>
+    <a href="{% url 'records:create' %}" class="tab-main{% if nav_active == 'record' %} on{% endif %}">
+      <span class="plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>量血壓</a>
+    <a href="{% url 'records:list' %}" class="{% if nav_active == 'records' %}on{% endif %}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="m7 14 4-4 3 3 5-6"/></svg>紀錄</a>
+    <a href="{% url 'accounts:settings' %}" class="{% if nav_active == 'me' %}on{% endif %}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></svg>我的</a>
   </nav>
-  {% endwith %}
 
   <main class="wrap main">
     {% if messages %}

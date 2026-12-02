@@ -6,9 +6,9 @@
 
 Django 5.2 + SQLite，手機優先的 RWD 網站。衛教內容依據衛生福利部國民健康署「居家量血壓 722」衛教資訊。
 
-| 首頁 | 圖文學習 | Quiz 答錯回饋 | 我的 722 週 | 就醫報告 |
+| 今天要做什麼 | 量血壓（分步引導） | 我的紀錄・722 週 | 就醫報告 | Quiz 答錯回饋 |
 |---|---|---|---|---|
-| <img src="docs/screenshots/home.png" width="160"> | <img src="docs/screenshots/learn.png" width="160"> | <img src="docs/screenshots/quiz.png" width="160"> | <img src="docs/screenshots/challenge.png" width="160"> | <img src="docs/screenshots/report.png" width="160"> |
+| <img src="docs/screenshots/home.png" width="160"> | <img src="docs/screenshots/measure.png" width="160"> | <img src="docs/screenshots/challenge.png" width="160"> | <img src="docs/screenshots/report.png" width="160"> | <img src="docs/screenshots/quiz.png" width="160"> |
 
 ---
 
@@ -21,7 +21,7 @@ python3 -m venv .venv
 source .venv/bin/activate          # Windows：.venv\Scripts\activate
 pip install -r requirements.txt
 
-python manage.py migrate           # 建立資料庫，並自動寫入 5 題預設 Quiz
+python manage.py migrate           # 建立資料庫，並自動寫入 30 題預設 Quiz
 python manage.py seed_demo         # （選用）建立展示帳號 demo / demo722bp、7 天示範紀錄與進行中的 722 週
 python manage.py createsuperuser   # （選用）建立後台管理員，可到 /admin 修改題目
 python manage.py runserver
@@ -37,7 +37,7 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 
 手機開 `http://<電腦的區網 IP>:8000/`，或在電腦開 `/qr/` 直接掃碼。
 
-**執行測試：** `python manage.py test`（35 個測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
+**執行測試：** `python manage.py test`（38 個測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
 
 ---
 
@@ -49,7 +49,7 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 |---|---|---|
 | 響應式首頁與衛教頁面（手機可用） | mobile-first CSS；手機有底部導覽列，電腦版改成頂部導覽 | `/` |
 | 正確量測步驟圖文（依國健署資料） | 4 個主題、13 頁，一頁一步驟，每頁都有示意圖與資料來源；看完的主題會打勾 | `/learn/` |
-| 衛教 Quiz 與結果回饋 | 5 題，選完立即顯示對錯；答錯會給解說、小提醒，以及「返回重新複習」對應主題（Teach-back）；最後有逐題回顧 | `/quiz/` |
+| 衛教 Quiz 與結果回饋 | 30 題情境題（每題 A／B／C 三個選項），選完立即顯示對錯；答錯會給解說、小提醒，以及「返回重新複習」對應主題（Teach-back）；最後有逐題回顧 | `/quiz/` |
 | 量測前檢查清單 | 6 項全部打勾才算完成；完成後 1 小時內去輸入血壓，就不用再勾一次 | `/checklist/` |
 | 血壓紀錄新增與查詢（個人帳號） | 註冊／登入；**量測時間自動帶入按下儲存當下的時間**（不用手打，要補登過去的紀錄再勾選「補登」）；時段（早上／晚上）依時間自動選好；輸入第 1、2 遍數值後**自動取平均**（722 原則）；可以修改、刪除；每人只看得到自己的紀錄 | `/records/` |
 | 手機掃碼即可開啟 | 自動產生本站網址的 QR Code，可以列印給門診使用 | `/qr/` |
@@ -64,6 +64,16 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 | 我的 722 週 | 選擇今天或明天開始，連續 7 天 × 早晚共 14 格；格子分成「已量／待量／錯過」，顯示「第 N 天、還剩幾次」；存檔時也會顯示目前進度 | `/records/722/start/` |
 | 加入行事曆 | 依使用者自己設定的「起床後」「睡前」時間，產生 `.ics` 檔（14 個量測提醒 ＋ 一年後再做一次 722 的提醒），iPhone／Android 內建行事曆時間到就會響；不需要推播伺服器 | `/records/722/<id>/calendar.ics` |
 | 就醫報告 | 一張 A4：7 天逐筆數值、早上／晚上／整體平均、量測方式與資料來源，最上面留有手寫姓名欄、勾選量測手臂；可直接列印或存成 PDF | `/records/722/<id>/report/` |
+
+### 介面設計：讓第一次用的長輩也看得懂
+
+| 頁面 | 設計 |
+|---|---|
+| 底部導覽 | 5 格：首頁／學習／**＋量血壓**／紀錄／我的；最常用的「量血壓」是中間突出的圓形按鈕。圖示用線條 SVG，不用 emoji，在每支手機上長得都一樣 |
+| 首頁（登入後） | 「今天」卡片：早上、晚上各一格，顯示量了沒與數值；大按鈕依時間變成「量早上的血壓」或「量晚上的血壓」，兩次都量完就顯示鼓勵 |
+| 首頁（未登入） | 三個依序的步驟卡：① 學怎麼量 → ② 小測驗 → ③ 開始記錄 |
+| 量血壓 | 一步一頁：① 準備 → ② 第 1 遍 → ③ 第 2 遍 → ④ 確認儲存。每個數字一個大輸入框，旁邊是**血壓計螢幕示意圖**，正在填的那一行會亮起來、數字即時顯示，對照實機就知道哪個是收縮壓；最後一步顯示兩遍平均值再儲存。沒有 JavaScript 時四步會全部攤開，一樣能用 |
+| 我的紀錄 | 722 進度 → 依日期分組的紀錄（☀️ 早上／🌙 晚上）→ 趨勢圖；篩選與匯出平常收起來 |
 
 ### 降低每次量測的阻力
 
@@ -136,7 +146,11 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 
 ### Quiz：`Question` / `Choice`
 
-題目存在資料庫中，預設 5 題由 `education/migrations/0002_seed_quiz.py` 寫入；衛教人員可以從 `/admin` 新增或修改題目。
+題目存在資料庫中，預設 30 題寫在 `education/migrations/0002_seed_quiz.py` 的 `QUIZ`；衛教人員也可以從 `/admin` 新增或修改題目。
+
+**修改題庫的方式**：改 `0002_seed_quiz.py` 的 `QUIZ` 之後，已經執行過 0002 的資料庫不會自動更新，所以要再新增一個 refresh migration（參考 `0003_refresh_quiz.py`，複製一份改名成 `0004_refresh_quiz.py`、`dependencies` 改成 `0003_refresh_quiz`），大家 `migrate` 後就會換成新題目。
+
+題目的 `topic` 對應答錯時「返回重新複習」的主題：`prepare`、`posture`、`722`、`steps` 是網站上的四個主題，`record` 會對應到 `steps`（見 `education/content.py` 的 `REVIEW_TOPIC_ALIASES`）；`care`、`lifestyle` 目前沒有對應主題，答錯時不顯示複習按鈕。
 
 ---
 
@@ -148,7 +162,9 @@ bp_helper/
 ├── education/           首頁、衛教主題、Quiz、檢查清單、QR Code
 │   ├── content.py       ★ 衛教文字與檢查清單都在這裡，要改內容就改這個檔案
 │   ├── models.py        Quiz 題目／選項
-│   ├── migrations/0002_seed_quiz.py   ★ 預設 5 題
+│   ├── context_processors.py   底部導覽列目前亮哪一格
+│   ├── migrations/0002_seed_quiz.py   ★ 題庫（30 題）
+│   ├── migrations/0003_refresh_quiz.py  已建好的資料庫換成新題庫
 │   └── templates/education/illus/     示意圖（inline SVG）
 ├── records/             血壓紀錄
 │   ├── forms.py         輸入表單（兩遍取平均、檢查清單、防呆）

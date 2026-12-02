@@ -1,0 +1,16 @@
+{# 一遍的三個數字：s/d/p 是 BoundField #}
+<div class="num-field" data-for="{{ s.html_name }}">
+  <label for="{{ s.id_for_label }}"><b>收縮壓</b><small>螢幕最上面、最大的數字</small></label>
+  <div class="num-wrap">{{ s }}<span class="unit">mmHg</span></div>
+  {{ s.errors }}
+</div>
+<div class="num-field" data-for="{{ d.html_name }}">
+  <label for="{{ d.id_for_label }}"><b>舒張壓</b><small>中間的數字</small></label>
+  <div class="num-wrap">{{ d }}<span class="unit">mmHg</span></div>
+  {{ d.errors }}
+</div>
+<div class="num-field" data-for="{{ p.html_name }}">
+  <label for="{{ p.id_for_label }}"><b>心跳</b><small>最下面的數字（PUL）</small></label>
+  <div class="num-wrap">{{ p }}<span class="unit">次/分</span></div>
+  {{ p.errors }}
+</div>
