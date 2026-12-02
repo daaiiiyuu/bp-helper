@@ -9,14 +9,15 @@
 
   <form method="post" class="choices">
     {% csrf_token %}
+    {# 選項順序每次測驗都不同；A／B／C 依畫面位置標示，送出的是選項 id #}
     {% for c in choices %}
-      <button type="submit" name="choice" value="{{ c.label }}"
-        class="choice{% if answered %}{% if c.is_correct %} right{% elif c.label == selected %} wrong{% endif %}{% endif %}"
+      <button type="submit" name="choice" value="{{ c.pk }}"
+        class="choice{% if answered %}{% if c.is_correct %} right{% elif c.pk == selected %} wrong{% endif %}{% endif %}"
         {% if answered %}disabled{% endif %}>
-        <span class="lbl">{{ c.label }}</span>
+        <span class="lbl">{{ c.letter }}</span>
         <span>{{ c.text }}</span>
         {% if answered %}
-          {% if c.is_correct %}<span class="mark">✓</span>{% elif c.label == selected %}<span class="mark">✗</span>{% endif %}
+          {% if c.is_correct %}<span class="mark">✓</span>{% elif c.pk == selected %}<span class="mark">✗</span>{% endif %}
         {% endif %}
       </button>
     {% endfor %}
@@ -30,15 +31,15 @@
       </div>
     {% else %}
       <div class="feedback no" role="status">
-        <h3>再複習一下！正確答案是 {{ correct_choice.label }}. {{ correct_choice.text }}</h3>
+        <h3>再複習一下！正確答案是 {{ correct_choice.letter }}. {{ correct_choice.text }}</h3>
         <p>{{ question.explanation }}</p>
         {% if question.tip and question.tip != question.explanation %}<p><b>小提醒：</b>{{ question.tip }}</p>{% endif %}
         {% if review_url %}<a class="btn btn-outline btn-sm" href="{{ review_url }}">返回重新複習「{{ review_title }}」</a>{% endif %}
       </div>
     {% endif %}
     <div class="step-nav">
-      {% if next_order %}
-        <a class="btn" href="{% url 'education:quiz_question' next_order %}">下一題 ›</a>
+      {% if next_n %}
+        <a class="btn" href="{% url 'education:quiz_question' next_n %}">下一題 ›</a>
       {% else %}
         <a class="btn" href="{% url 'education:quiz_result' %}">看測驗結果 ›</a>
       {% endif %}

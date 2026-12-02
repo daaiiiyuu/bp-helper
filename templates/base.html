@@ -7,7 +7,7 @@
   <title>{% block title %}居家量血壓小幫手{% endblock %}｜居家血壓量測衛教與紀錄系統</title>
   {# 大字模式：在畫面出現前就套用，避免字體先小後大閃一下 #}
   <script>try { if (localStorage.getItem("bigText") === "1") document.documentElement.classList.add("big"); } catch (e) {}</script>
-  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}?v={{ static_v }}">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
 </head>
 <body>

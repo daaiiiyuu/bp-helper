@@ -5,6 +5,7 @@ education app 的 View：首頁、衛教主題、Quiz、量測前檢查清單、
 所以「不用註冊也能學、能測驗」；只有血壓紀錄需要帳號。
 """
 import io
+import random
 import time
 
 import qrcode
@@ -15,7 +16,7 @@ from django.urls import reverse
 
 from .content import SOURCE_722, TOPIC_BY_SLUG, TOPICS, review_topic
 from .forms import ChecklistForm
-from .models import Question
+from .models import Choice, Question
 
 # 完成檢查清單後，多久之內進到「輸入血壓」會自動帶入已勾選（秒）
 CHECKLIST_VALID_SECONDS = 60 * 60
@@ -25,7 +26,7 @@ CHECKLIST_VALID_SECONDS = 60 * 60
 # ① 首頁
 # ------------------------------------------------------------------
 def home(request):
-    ctx = {"topics": TOPICS, "quiz_count": Question.objects.count()}
+    ctx = {"topics": TOPICS, "quiz_count": Question.objects.count(), "quiz_per_round": QUIZ_PER_ROUND}
     if request.user.is_authenticated:
         ctx["today"] = _today_summary(request.user)
     return render(request, "education/home.html", ctx)
@@ -89,6 +90,7 @@ def topic_list(request):
         "done_count": len(done & set(TOPIC_BY_SLUG)),
         "total": len(TOPICS),
         "quiz_count": Question.objects.count(),
+        "quiz_per_round": QUIZ_PER_ROUND,
     })
 
 
@@ -131,68 +133,115 @@ def topic_step(request, slug, step=1):
 # ④ Quiz：每題作答後立即回饋，答錯給解說與「返回重新複習」
 # session["quiz"] = {"answers": {"1": "B", ...}}
 # ------------------------------------------------------------------
+# 每次測驗從題庫隨機抽幾題
+QUIZ_PER_ROUND = 5
+LETTERS = "ABCDEFGH"
+
+
 def quiz_start(request):
-    request.session["quiz"] = {"answers": {}}
-    first = Question.objects.order_by("order").first()
-    if first is None:
+    """
+    開始一次新的測驗：從題庫隨機抽 QUIZ_PER_ROUND 題，每題的選項順序也打亂。
+    抽到的題目和選項順序存在 session，作答期間重新整理不會變；按「重新測驗」才重抽。
+
+    session["quiz"] = {
+        "questions": [{"id": 題目 pk, "choices": [打亂後的選項 pk, ...]}, ...],
+        "answers":   {"1": {"choice": 選項 pk, "correct": True}, ...},   # key 是第幾題（1 起算）
+    }
+    """
+    ids = list(Question.objects.values_list("pk", flat=True))
+    if not ids:
         return render(request, "education/quiz_empty.html")
-    return redirect("education:quiz_question", order=first.order)
+    picked = random.sample(ids, min(QUIZ_PER_ROUND, len(ids)))
+    choice_ids = {}
+    for qid, cid in Choice.objects.filter(question_id__in=picked).values_list("question_id", "pk"):
+        choice_ids.setdefault(qid, []).append(cid)
+    round_ = []
+    for qid in picked:
+        cids = choice_ids.get(qid, [])
+        random.shuffle(cids)
+        round_.append({"id": qid, "choices": cids})
+    request.session["quiz"] = {"questions": round_, "answers": {}}
+    return redirect("education:quiz_question", n=1)
 
 
-def quiz_question(request, order):
-    question = get_object_or_404(Question.objects.prefetch_related("choices"), order=order)
-    questions = list(Question.objects.order_by("order").values_list("order", flat=True))
-    position = questions.index(order) + 1
-    next_order = questions[position] if position < len(questions) else None
+def _current_round(request):
+    """取出目前這次測驗；沒有（或是舊版格式）就回傳 None"""
+    quiz = request.session.get("quiz")
+    if not isinstance(quiz, dict) or not quiz.get("questions"):
+        return None
+    return quiz
 
-    quiz = request.session.get("quiz", {"answers": {}})
-    selected = None
-    is_correct = None
+
+def _display_choices(question, choice_order):
+    """
+    依這次測驗打亂後的順序排列選項，並依「畫面上的位置」重新標 A／B／C。
+    （資料庫裡的 label 只是原始順序，畫面上不用它。）
+    """
+    by_id = {c.pk: c for c in question.choices.all()}
+    ordered = [by_id[cid] for cid in choice_order if cid in by_id]
+    ordered += [c for c in by_id.values() if c.pk not in choice_order]  # 後台新增的選項放最後
+    return [{"pk": c.pk, "letter": LETTERS[i], "text": c.text, "is_correct": c.is_correct}
+            for i, c in enumerate(ordered)]
+
+
+def quiz_question(request, n):
+    quiz = _current_round(request)
+    if quiz is None or not 1 <= n <= len(quiz["questions"]):
+        return redirect("education:quiz_start")  # 直接打網址或測驗已過期：重新開始
+
+    item = quiz["questions"][n - 1]
+    question = get_object_or_404(Question.objects.prefetch_related("choices"), pk=item["id"])
+    choices = _display_choices(question, item["choices"])
+    total = len(quiz["questions"])
 
     if request.method == "POST":
-        label = request.POST.get("choice", "")
-        choice = question.choices.filter(label=label).first()
-        if choice is not None:
-            selected = choice.label
-            is_correct = choice.is_correct
-            quiz["answers"][str(order)] = {"label": selected, "correct": is_correct}
+        try:
+            picked = int(request.POST.get("choice", ""))
+        except ValueError:
+            picked = None
+        chosen = next((c for c in choices if c["pk"] == picked), None)  # 只接受這一題的選項
+        if chosen is not None:
+            quiz["answers"][str(n)] = {"choice": chosen["pk"], "correct": chosen["is_correct"]}
             request.session["quiz"] = quiz
-    elif str(order) in quiz["answers"]:
-        # 重新整理頁面時，保留剛剛的作答結果
-        prev = quiz["answers"][str(order)]
-        selected, is_correct = prev["label"], prev["correct"]
 
+    answer = quiz["answers"].get(str(n))  # 重新整理頁面時保留剛剛的作答結果
     topic = review_topic(question.topic_slug)
     return render(request, "education/quiz_question.html", {
         "question": question,
-        "choices": question.choices.all(),
-        "position": position,
-        "total": len(questions),
-        "progress": round(position / len(questions) * 100),
-        "selected": selected,
-        "answered": selected is not None,
-        "is_correct": is_correct,
-        "correct_choice": question.correct_choice,
-        "next_order": next_order,
+        "choices": choices,
+        "position": n,
+        "total": total,
+        "progress": round(n / total * 100),
+        "answered": answer is not None,
+        "selected": answer["choice"] if answer else None,
+        "is_correct": answer["correct"] if answer else None,
+        "correct_choice": next((c for c in choices if c["is_correct"]), None),
+        "next_n": n + 1 if n < total else None,
         "review_url": reverse("education:topic", args=[topic["slug"]]) if topic else None,
         "review_title": topic["title"] if topic else None,
     })
 
 
 def quiz_result(request):
-    answers = request.session.get("quiz", {}).get("answers", {})
-    questions = Question.objects.order_by("order").prefetch_related("choices")
+    quiz = _current_round(request)
+    if quiz is None:
+        return redirect("education:quiz_start")
+    questions = Question.objects.in_bulk([item["id"] for item in quiz["questions"]])
     rows = []
-    for q in questions:
-        a = answers.get(str(q.order))
-        topic = review_topic(q.topic_slug)
+    for n, item in enumerate(quiz["questions"], start=1):
+        q = questions.get(item["id"])
+        if q is None:  # 題目在作答期間被後台刪掉
+            continue
+        choices = _display_choices(q, item["choices"])
+        a = quiz["answers"].get(str(n))
+        picked = next((c for c in choices if a and c["pk"] == a["choice"]), None)
         rows.append({
             "question": q,
             "answered": a is not None,
-            "label": a["label"] if a else None,
-            "correct": a["correct"] if a else False,
-            "correct_choice": q.correct_choice,
-            "topic": topic,
+            "picked": picked,
+            "correct": bool(a and a["correct"]),
+            "correct_choice": next((c for c in choices if c["is_correct"]), None),
+            "topic": review_topic(q.topic_slug),
         })
     score = sum(1 for r in rows if r["correct"])
     return render(request, "education/quiz_result.html", {
@@ -200,6 +249,7 @@ def quiz_result(request):
         "score": score,
         "total": len(rows),
         "all_correct": score == len(rows) and len(rows) > 0,
+        "bank_size": Question.objects.count(),
     })
 
 

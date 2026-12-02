@@ -18,7 +18,7 @@
 
 <div class="card card-soft" style="margin-top:18px">
   <h3>看完了嗎？</h3>
-  <p>做 {{ quiz_count }} 題小測驗，確認自己是不是真的記住了。</p>
+  <p>做 {{ quiz_per_round }} 題小測驗，確認自己是不是真的記住了。每次從 {{ quiz_count }} 題中隨機出題，可以多測幾次。</p>
   <a class="btn btn-block" href="{% url 'education:quiz_start' %}">開始小測驗</a>
 </div>
 {% endblock %}

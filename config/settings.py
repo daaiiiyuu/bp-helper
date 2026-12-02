@@ -68,6 +68,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "education.context_processors.nav",  # 底部導覽列亮哪一格
+                "education.context_processors.static_version",  # CSS 版本號，避免舊快取
             ],
         },
     },

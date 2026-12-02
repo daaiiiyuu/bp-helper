@@ -13,8 +13,9 @@
   {% endif %}
   <div class="btn-row">
     <a class="btn" href="{% url 'records:create' %}">去記錄血壓</a>
-    <a class="btn btn-outline" href="{% url 'education:quiz_start' %}">重新測驗</a>
+    <a class="btn btn-outline" href="{% url 'education:quiz_start' %}">再測一次（換新題目）</a>
   </div>
+  <p class="muted" style="margin:12px 0 0;font-size:.88rem">每次從 {{ bank_size }} 題題庫隨機抽 {{ total }} 題，選項順序也會打亂。</p>
 </div>
 
 <div class="card">
@@ -24,7 +25,7 @@
     <span class="ic" style="color: {% if r.correct %}var(--ok){% else %}var(--warn){% endif %}">{% if r.correct %}✓{% elif r.answered %}✗{% else %}－{% endif %}</span>
     <div>
       <b>Q{{ forloop.counter }}. {{ r.question.text }}</b><br>
-      <small class="muted">正確答案：{{ r.correct_choice.label }}. {{ r.correct_choice.text }}{% if r.answered and not r.correct %}　｜你選了 {{ r.label }}{% endif %}{% if not r.answered %}　｜未作答{% endif %}</small>
+      <small class="muted">正確答案：{{ r.correct_choice.letter }}. {{ r.correct_choice.text }}{% if r.answered and not r.correct %}　｜你選了 {{ r.picked.letter }}. {{ r.picked.text }}{% endif %}{% if not r.answered %}　｜未作答{% endif %}</small>
       {% if not r.correct and r.topic %}<br><a href="{% url 'education:topic' r.topic.slug %}">複習「{{ r.topic.title }}」›</a>{% endif %}
     </div>
   </div>

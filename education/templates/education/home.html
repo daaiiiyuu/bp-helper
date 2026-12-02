@@ -70,7 +70,7 @@
   </li>
   <li>
     <span class="n">2</span>
-    <div><b>小測驗</b><small>{{ quiz_count }} 題，確認自己記住了</small></div>
+    <div><b>小測驗</b><small>每次 {{ quiz_per_round }} 題（題庫 {{ quiz_count }} 題隨機抽），確認自己記住了</small></div>
     <a class="btn btn-outline btn-sm" href="{% url 'education:quiz_start' %}">測驗</a>
   </li>
   <li>

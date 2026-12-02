@@ -42,43 +42,68 @@ class QuizTests(TestCase):
                     {"A", "B", "C"},
                 )
 
-    def test_quiz_flow_scoring(self):
-        q1 = Question.objects.get(order=1)
-        q2 = Question.objects.get(order=2)
-
-        correct_choice = q1.choices.get(is_correct=True)
-        wrong_choice = (
-            q2.choices.filter(is_correct=False)
-            .order_by("label")
-            .first()
-        )
-        self.assertIsNotNone(wrong_choice)
-
+    def start(self):
         r = self.client.get(reverse("education:quiz_start"))
-        self.assertRedirects(
-            r,
-            reverse("education:quiz_question", args=[1]),
-        )
+        self.assertRedirects(r, reverse("education:quiz_question", args=[1]))
+        return self.client.session["quiz"]["questions"]
 
-        # 第一題答對：從資料庫取得正確選項。
-        r = self.client.post(
-            reverse("education:quiz_question", args=[1]),
-            {"choice": correct_choice.label},
-        )
+    def test_round_is_five_distinct_questions_with_all_choices(self):
+        round_ = self.start()
+        self.assertEqual(len(round_), 5)
+        self.assertEqual(len({item["id"] for item in round_}), 5)  # 不會重複
+        for item in round_:
+            q = Question.objects.get(pk=item["id"])
+            self.assertCountEqual(item["choices"], q.choices.values_list("pk", flat=True))
+
+    def test_questions_and_choice_positions_are_random(self):
+        """抽 40 次：題目組合會變、正確答案出現的位置（A/B/C）也會變"""
+        sets, correct_positions = set(), set()
+        for _ in range(40):
+            for item in self.start():
+                correct = Question.objects.get(pk=item["id"]).correct_choice.pk
+                correct_positions.add(item["choices"].index(correct))
+            sets.add(frozenset(i["id"] for i in self.client.session["quiz"]["questions"]))
+        self.assertGreater(len(sets), 1)
+        self.assertEqual(correct_positions, {0, 1, 2})
+
+    def test_quiz_flow_scoring(self):
+        round_ = self.start()
+        q1 = Question.objects.get(pk=round_[0]["id"])
+        q2 = Question.objects.get(pk=round_[1]["id"])
+        correct_choice = q1.choices.get(is_correct=True)
+        wrong_choice = q2.choices.filter(is_correct=False).first()
+
+        # 第一題答對：送出的是選項 id，不是字母
+        r = self.client.post(reverse("education:quiz_question", args=[1]),
+                             {"choice": correct_choice.pk})
         self.assertContains(r, "正確")
 
-        # 第二題答錯：不再假設 A 一定是錯誤答案。
-        r = self.client.post(
-            reverse("education:quiz_question", args=[2]),
-            {"choice": wrong_choice.label},
-        )
+        # 第二題答錯
+        r = self.client.post(reverse("education:quiz_question", args=[2]),
+                             {"choice": wrong_choice.pk})
         self.assertContains(r, "再複習一下")
-        self.assertContains(r, "返回重新複習")
+
+        # 畫面上「正確答案是 X」的字母要對應到它實際排在第幾個
+        q2_order = round_[1]["choices"]
+        letter = "ABC"[q2_order.index(q2.correct_choice.pk)]
+        self.assertContains(r, f"正確答案是 {letter}. {q2.correct_choice.text}")
 
         r = self.client.get(reverse("education:quiz_result"))
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.context["score"], 1)
+        self.assertEqual(r.context["total"], 5)
 
+    def test_choice_from_another_question_is_ignored(self):
+        round_ = self.start()
+        other = Question.objects.exclude(pk=round_[0]["id"]).first().correct_choice
+        self.client.post(reverse("education:quiz_question", args=[1]), {"choice": other.pk})
+        self.assertEqual(self.client.session["quiz"]["answers"], {})
+
+    def test_without_round_redirects_to_start(self):
+        r = self.client.get(reverse("education:quiz_question", args=[3]))
+        self.assertRedirects(r, reverse("education:quiz_start"), fetch_redirect_response=False)
+        r = self.client.get(reverse("education:quiz_result"))
+        self.assertRedirects(r, reverse("education:quiz_start"), fetch_redirect_response=False)
 
 class SignupTests(TestCase):
     def test_signup_logs_in(self):
@@ -181,9 +206,13 @@ class QuizRefreshTests(TestCase):
         q = Question.objects.filter(topic_slug="lifestyle").first()
         if q is None:
             self.skipTest("題庫沒有 lifestyle 題目")
-        self.client.get(reverse("education:quiz_start"))
+        # 直接指定這次測驗只有這一題
+        session = self.client.session
+        session["quiz"] = {"questions": [{"id": q.pk, "choices": list(q.choices.values_list("pk", flat=True))}],
+                           "answers": {}}
+        session.save()
         wrong = q.choices.filter(is_correct=False).first()
-        r = self.client.post(reverse("education:quiz_question", args=[q.order]), {"choice": wrong.label})
+        r = self.client.post(reverse("education:quiz_question", args=[1]), {"choice": wrong.pk})
         self.assertContains(r, "再複習一下")
         self.assertNotContains(r, "返回重新複習")
         self.assertEqual(self.client.get(reverse("education:home")).context["quiz_count"], len(
