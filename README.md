@@ -37,7 +37,7 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 
 手機開 `http://<電腦的區網 IP>:8000/`，或在電腦開 `/qr/` 直接掃碼。
 
-**執行測試：** `python manage.py test`（45 個測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
+**執行測試：** `python manage.py test`（51 個測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
 
 ---
 
@@ -148,7 +148,7 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 
 題目存在資料庫中，預設 30 題寫在 `education/migrations/0002_seed_quiz.py` 的 `QUIZ`；衛教人員也可以從 `/admin` 新增或修改題目。
 
-**修改題庫的方式**：改 `0002_seed_quiz.py` 的 `QUIZ` 之後，已經執行過 0002 的資料庫不會自動更新，所以要再新增一個 refresh migration（參考 `0003_refresh_quiz.py`，複製一份改名成 `0004_refresh_quiz.py`、`dependencies` 改成 `0003_refresh_quiz`），大家 `migrate` 後就會換成新題目。
+**修改題庫的方式**：改 `0002_seed_quiz.py` 的 `QUIZ` 之後，已經執行過 0002 的資料庫不會自動更新，所以要再新增一個 refresh migration（參考 `0003_refresh_quiz.py`，複製一份改名成 `0005_refresh_quiz.py`、`dependencies` 改成 `0004_images`），大家 `migrate` 後就會換成新題目。
 
 題目的 `topic` 對應答錯時「返回重新複習」的主題：`prepare`、`posture`、`722`、`steps` 是網站上的四個主題，`record` 會對應到 `steps`（見 `education/content.py` 的 `REVIEW_TOPIC_ALIASES`）；`care`、`lifestyle` 目前沒有對應主題，答錯時不顯示複習按鈕。
 
@@ -165,6 +165,7 @@ bp_helper/
 │   ├── context_processors.py   底部導覽列目前亮哪一格
 │   ├── migrations/0002_seed_quiz.py   ★ 題庫（30 題）
 │   ├── migrations/0003_refresh_quiz.py  已建好的資料庫換成新題庫
+│   ├── migrations/0004_images.py        題目圖片、衛教圖片（後台上傳）
 │   └── templates/education/illus/     示意圖（inline SVG）
 ├── records/             血壓紀錄
 │   ├── forms.py         輸入表單（兩遍取平均、檢查清單、防呆）
@@ -179,7 +180,27 @@ bp_helper/
 
 ---
 
-## 五、上線安全設定
+## 五、管理後台與上傳圖片
+
+網址：`/admin/`。第一次使用先建立管理員：`python manage.py createsuperuser`。
+
+| 後台項目 | 可以做什麼 |
+|---|---|
+| 衛教與測驗 → 測驗題目 | 新增／修改題目與選項；可上傳**題目圖片**（顯示在題目下方）。存檔時會檢查「至少 2 個選項、剛好 1 個正確答案」 |
+| 衛教與測驗 → 衛教圖片 | 選「哪個主題的第幾頁」並上傳圖片，就會**替換那一頁的示意圖**；刪掉這筆就恢復成原本的 SVG 示意圖 |
+| 血壓紀錄 | 查看所有人的血壓紀錄與 722 週挑戰 |
+| 認證與授權 → 使用者 | 管理帳號；勾「工作人員狀態」＋「超級使用者狀態」即可成為共同管理者 |
+
+圖片限制：JPG／PNG／WebP／GIF，最大 5 MB（不收 SVG，因為 SVG 裡可以藏程式碼）。
+
+**上傳的圖片存在哪裡**：專案的 `media/` 資料夾。它跟 `db.sqlite3` 一樣是「網站資料」，不會進 GitHub（已寫在 `.gitignore`）。換電腦或部署時要連同 `db.sqlite3` 一起複製 `media/`。
+正式上線（`DEBUG=0`）時，Django 不會提供 `media/` 的檔案，要在主機設定：PythonAnywhere 的 Web 頁面 → Static files 再加一列，URL 填 `/media/`、Directory 填專案的 `media` 資料夾路徑。
+
+**注意**：題目若之後又用 refresh migration（例如 `0005_refresh_quiz`）整批重建，後台改過的題目與題目圖片都會被換掉；衛教圖片不受影響。
+
+---
+
+## 五之一、上線安全設定
 
 `config/settings.py` 用環境變數區分「本機開發」和「上線」：
 

@@ -8,7 +8,13 @@
   <span class="step-count">　{{ step }} / {{ total }}</span>
   <div class="progress"><span style="width: {{ progress }}%"></span></div>
 
-  <div class="step-illus">{% include "education/illus/"|add:item.illus|add:".html" %}</div>
+  <div class="step-illus{% if uploaded %} has-photo{% endif %}">
+    {% if uploaded %}
+      <img src="{{ uploaded.image.url }}" alt="{{ uploaded.alt|default:item.title }}">
+    {% else %}
+      {% include "education/illus/"|add:item.illus|add:".html" %}
+    {% endif %}
+  </div>
   <h2>{{ item.title }}</h2>
   <p>{{ item.body }}</p>
 

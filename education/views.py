@@ -16,7 +16,7 @@ from django.urls import reverse
 
 from .content import SOURCE_722, TOPIC_BY_SLUG, TOPICS, review_topic
 from .forms import ChecklistForm
-from .models import Choice, Question
+from .models import Choice, Question, StepImage
 
 # 完成檢查清單後，多久之內進到「輸入血壓」會自動帶入已勾選（秒）
 CHECKLIST_VALID_SECONDS = 60 * 60
@@ -118,6 +118,8 @@ def topic_step(request, slug, step=1):
     return render(request, "education/topic_step.html", {
         "topic": topic,
         "item": steps[step - 1],
+        # 後台有上傳圖片就用圖片，沒有就用原本的 SVG 示意圖
+        "uploaded": StepImage.objects.filter(topic_slug=slug, step=step).first(),
         "step": step,
         "total": len(steps),
         "progress": round(step / len(steps) * 100),

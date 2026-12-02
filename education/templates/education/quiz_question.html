@@ -6,6 +6,9 @@
   <span class="badge">第 {{ position }} / {{ total }} 題</span>
   <div class="progress"><span style="width: {{ progress }}%"></span></div>
   <h1 class="q-title">Q{{ position }}. {{ question.text }}</h1>
+  {% if question.image %}
+    <img class="q-image" src="{{ question.image.url }}" alt="{{ question.image_alt|default:question.text }}">
+  {% endif %}
 
   <form method="post" class="choices">
     {% csrf_token %}

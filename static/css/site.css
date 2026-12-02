@@ -464,3 +464,9 @@ input[type=date], input[type=datetime-local] { -webkit-appearance: none; appeara
 /* 數字框不要顯示上下箭頭（電腦版瀏覽器才有，會擠到數字） */
 .num-wrap input::-webkit-outer-spin-button, .num-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .num-wrap input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+
+/* ---------- 後台上傳的圖片 ---------- */
+.step-illus.has-photo { padding: 0; overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.step-illus img { display: block; width: 100%; max-height: 360px; object-fit: contain; }
+.q-image { display: block; width: 100%; max-height: 280px; object-fit: contain; margin: 0 0 14px;
+  border-radius: 12px; border: 1px solid var(--line); background: #fff; }

@@ -102,6 +102,12 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"  # 部署時 collectstatic 的輸出位置
 
+# ---- 使用者上傳的檔案（後台上傳的衛教圖片、題目圖片）----
+# 跟 db.sqlite3 一樣是「網站資料」，存在這台電腦上，不會進 GitHub（見 .gitignore）
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024  # 比圖片上限 5 MB 稍大，留給表單其他欄位
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ---- 登入相關導向 ----

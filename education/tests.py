@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .content import TOPICS
-from .models import Question
+from .models import Choice, Question
 
 
 class EducationPageTests(TestCase):
@@ -217,3 +217,115 @@ class QuizRefreshTests(TestCase):
         self.assertNotContains(r, "返回重新複習")
         self.assertEqual(self.client.get(reverse("education:home")).context["quiz_count"], len(
             __import__("importlib").import_module("education.migrations.0002_seed_quiz").QUIZ))
+
+
+# ----------------------------------------------------------------------
+# 後台上傳圖片
+# ----------------------------------------------------------------------
+import io
+import shutil
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.forms.models import inlineformset_factory
+from django.test import override_settings
+
+TMP_MEDIA = tempfile.mkdtemp()
+
+
+def png_file(name="test.png"):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 10), (14, 124, 128)).save(buf, "PNG")
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
+
+
+@override_settings(MEDIA_ROOT=TMP_MEDIA)
+class ImageUploadTests(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(TMP_MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("boss", password="Bp-722-check")
+        self.client.login(username="boss", password="Bp-722-check")
+
+    def test_admin_upload_replaces_step_illustration_and_delete_restores(self):
+        from .models import StepImage
+        url = reverse("education:topic_step", args=["posture", 1])
+        self.assertContains(self.client.get(url), "<svg")  # 原本是 SVG 示意圖
+
+        r = self.client.post(reverse("admin:education_stepimage_add"),
+                             {"page": "posture:1", "image": png_file(), "alt": "正確坐姿照片"})
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["adminform"].form.errors)
+        img = StepImage.objects.get()
+        self.assertEqual((img.topic_slug, img.step), ("posture", 1))
+
+        r = self.client.get(url)
+        self.assertContains(r, img.image.url)
+        self.assertContains(r, 'alt="正確坐姿照片"')
+
+        path = img.image.path
+        img.delete()
+        import os
+        self.assertFalse(os.path.exists(path))  # 檔案也一起刪掉
+        self.assertContains(self.client.get(url), "<svg")
+
+    def test_same_page_only_one_image(self):
+        from .admin import StepImageForm
+        from .models import StepImage
+        StepImage.objects.create(topic_slug="722", step=1, image=png_file())
+        form = StepImageForm(data={"page": "722:1"}, files={"image": png_file()})
+        self.assertFalse(form.is_valid())
+
+    def test_rejects_non_image_and_svg(self):
+        from .admin import StepImageForm
+        fake = SimpleUploadedFile("evil.png", b"<script>alert(1)</script>", content_type="image/png")
+        self.assertFalse(StepImageForm(data={"page": "722:1"}, files={"image": fake}).is_valid())
+        svg = SimpleUploadedFile("x.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>", content_type="image/svg+xml")
+        self.assertFalse(StepImageForm(data={"page": "722:1"}, files={"image": svg}).is_valid())
+
+    def test_size_limit(self):
+        from django.core.exceptions import ValidationError
+
+        from .models import validate_image_size
+
+        class Big:
+            size = 6 * 1024 * 1024
+        with self.assertRaises(ValidationError):
+            validate_image_size(Big())
+
+    def test_question_image_shows_in_quiz(self):
+        q = Question.objects.order_by("order").first()
+        q.image = png_file("q.png")
+        q.image_alt = "壓脈帶位置"
+        q.save()
+        session = self.client.session
+        session["quiz"] = {"questions": [{"id": q.pk, "choices": list(q.choices.values_list("pk", flat=True))}],
+                           "answers": {}}
+        session.save()
+        r = self.client.get(reverse("education:quiz_question", args=[1]))
+        self.assertContains(r, q.image.url)
+        self.assertContains(r, 'alt="壓脈帶位置"')
+
+
+class OneCorrectChoiceTests(TestCase):
+    def formset(self, flags):
+        from .admin import OneCorrectChoiceFormSet
+        FS = inlineformset_factory(Question, Choice, formset=OneCorrectChoiceFormSet,
+                                   fields=("label", "text", "is_correct"), extra=0)
+        q, _ = Question.objects.get_or_create(order=999, defaults={"text": "測試", "explanation": "說明"})
+        data = {"choices-TOTAL_FORMS": str(len(flags)), "choices-INITIAL_FORMS": "0"}
+        for i, ok in enumerate(flags):
+            data[f"choices-{i}-label"] = "ABC"[i]
+            data[f"choices-{i}-text"] = f"選項{i}"
+            if ok:
+                data[f"choices-{i}-is_correct"] = "on"
+        return FS(data, instance=q, prefix="choices")
+
+    def test_exactly_one_correct(self):
+        self.assertTrue(self.formset([True, False, False]).is_valid())
+        self.assertFalse(self.formset([True, True, False]).is_valid())
+        self.assertFalse(self.formset([False, False, False]).is_valid())
+        self.assertFalse(self.formset([True]).is_valid())
