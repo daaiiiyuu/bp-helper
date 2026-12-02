@@ -27,20 +27,56 @@ class EducationPageTests(TestCase):
 
 
 class QuizTests(TestCase):
-    def test_seeded_five_questions_one_correct_each(self):
-        self.assertEqual(Question.objects.count(), 5)
+    def test_seeded_thirty_questions_one_correct_each(self):
+        self.assertEqual(Question.objects.count(), 30)
+
         for q in Question.objects.all():
-            self.assertEqual(q.choices.filter(is_correct=True).count(), 1)
+            with self.subTest(question=q.order):
+                self.assertEqual(q.choices.count(), 3)
+                self.assertEqual(
+                    q.choices.filter(is_correct=True).count(),
+                    1,
+                )
+                self.assertSetEqual(
+                    set(q.choices.values_list("label", flat=True)),
+                    {"A", "B", "C"},
+                )
 
     def test_quiz_flow_scoring(self):
+        q1 = Question.objects.get(order=1)
+        q2 = Question.objects.get(order=2)
+
+        correct_choice = q1.choices.get(is_correct=True)
+        wrong_choice = (
+            q2.choices.filter(is_correct=False)
+            .order_by("label")
+            .first()
+        )
+        self.assertIsNotNone(wrong_choice)
+
         r = self.client.get(reverse("education:quiz_start"))
-        self.assertRedirects(r, reverse("education:quiz_question", args=[1]))
-        r = self.client.post(reverse("education:quiz_question", args=[1]), {"choice": "B"})
+        self.assertRedirects(
+            r,
+            reverse("education:quiz_question", args=[1]),
+        )
+
+        # 第一題答對：從資料庫取得正確選項。
+        r = self.client.post(
+            reverse("education:quiz_question", args=[1]),
+            {"choice": correct_choice.label},
+        )
         self.assertContains(r, "正確")
-        r = self.client.post(reverse("education:quiz_question", args=[2]), {"choice": "A"})
+
+        # 第二題答錯：不再假設 A 一定是錯誤答案。
+        r = self.client.post(
+            reverse("education:quiz_question", args=[2]),
+            {"choice": wrong_choice.label},
+        )
         self.assertContains(r, "再複習一下")
         self.assertContains(r, "返回重新複習")
+
         r = self.client.get(reverse("education:quiz_result"))
+        self.assertEqual(r.status_code, 200)
         self.assertEqual(r.context["score"], 1)
 
 
