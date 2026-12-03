@@ -7,7 +7,7 @@
   <div class="progress"><span style="width: {{ progress }}%"></span></div>
   <h1 class="q-title">Q{{ position }}. {{ question.text }}</h1>
   {% if not answered %}
-    {% include "_speak.html" with text=question_speech label="朗讀題目和選項" %}
+    {% include "_speak.html" with text=question_speech audio=question_audio label="朗讀題目和選項" %}
   {% endif %}
   {% if question.image %}
     <img class="q-image" src="{{ question.image.url }}" alt="{{ question.image_alt|default:question.text }}">
@@ -32,13 +32,13 @@
   {% if answered %}
     {% if is_correct %}
       <div class="feedback ok" role="status">
-        {% include "_speak.html" with target=".feedback" label="朗讀解說" %}
+        {% include "_speak.html" with text=feedback_speech audio=feedback_audio label="朗讀解說" %}
         <h3>✓ 正確！</h3>
         <p>{{ question.explanation }}</p>
       </div>
     {% else %}
       <div class="feedback no" role="status">
-        {% include "_speak.html" with target=".feedback" label="朗讀解說" %}
+        {% include "_speak.html" with text=feedback_speech audio=feedback_audio label="朗讀解說" %}
         <h3>再複習一下！正確答案是 {{ correct_choice.letter }}. {{ correct_choice.text }}</h3>
         <p>{{ question.explanation }}</p>
         {% if question.tip and question.tip != question.explanation %}<p><b>小提醒：</b>{{ question.tip }}</p>{% endif %}

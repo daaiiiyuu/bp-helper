@@ -1,3 +1,4 @@
 Django>=5.2,<5.3
 qrcode>=7.4
 pillow>=11
+lameenc>=1.7      # 只有產生 AI 預錄語音（generate_speech）時用來轉 MP3

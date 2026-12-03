@@ -131,6 +131,10 @@ VISION_API_KEY = {"gemini": _GEMINI_KEY, "claude": _CLAUDE_KEY}.get(VISION_PROVI
 VISION_MODEL = os.environ.get("VISION_MODEL") or {"gemini": "gemini-3.5-flash", "claude": "claude-haiku-5-5"}.get(VISION_PROVIDER, "")
 VISION_DAILY_LIMIT = int(os.environ.get("VISION_DAILY_LIMIT", "30"))  # 每個帳號每天最多辨識幾次（控制費用與免費額度）
 
+# ---- AI 預錄語音（python manage.py generate_speech 用；網站播放時不需要 Key）----
+GEMINI_API_KEY = _GEMINI_KEY
+SPEECH_MODEL = os.environ.get("SPEECH_MODEL", "gemini-3.1-flash-tts-preview")
+
 # ---- 使用者上傳的檔案（後台上傳的衛教圖片、題目圖片）----
 # 跟 db.sqlite3 一樣是「網站資料」，存在這台電腦上，不會進 GitHub（見 .gitignore）
 MEDIA_URL = "media/"

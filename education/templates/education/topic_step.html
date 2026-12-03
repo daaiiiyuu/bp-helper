@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load speech %}
 {% block title %}{{ topic.title }}{% endblock %}
 {% block content %}
 {# ③ 圖文學習：一頁一步驟，圖片＋短句 #}
@@ -17,7 +18,8 @@
   </div>
   <div class="read-row">
     <h2 class="step-read">{{ item.title }}</h2>
-    {% include "_speak.html" with target=".step-read" %}
+    {% speech_playlist item.title item.body as step_audio %}
+    {% include "_speak.html" with target=".step-read" audio=step_audio %}
   </div>
   <p class="step-read">{{ item.body }}</p>
 

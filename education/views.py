@@ -14,7 +14,8 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from .content import SOURCE_722, TOPIC_BY_SLUG, TOPICS, review_topic
+from .content import CHECKLIST_ITEMS, SOURCE_722, TOPIC_BY_SLUG, TOPICS, review_topic
+from .speech import PHRASES, playlist
 from .forms import ChecklistForm
 from .models import Choice, Question, StepImage
 
@@ -208,7 +209,19 @@ def quiz_question(request, n):
 
     answer = quiz["answers"].get(str(n))  # 重新整理頁面時保留剛剛的作答結果
     topic = review_topic(question.topic_slug)
+    correct = next((c for c in choices if c["is_correct"]), None)
+    # AI 預錄語音：題目 →「A」→ 選項 →「B」→ 選項…（依這次打亂後的順序接起來）
+    question_audio = playlist([question.text] + [t for c in choices for t in (c["letter"], c["text"])])
+    if answer and answer["correct"]:
+        feedback_texts = [PHRASES["correct"], question.explanation]
+    elif answer and correct:
+        feedback_texts = [PHRASES["wrong_intro"], correct["letter"], correct["text"], question.explanation]
+    else:
+        feedback_texts = []
     return render(request, "education/quiz_question.html", {
+        "question_audio": question_audio,
+        "feedback_speech": "。".join(feedback_texts),
+        "feedback_audio": playlist(feedback_texts),
         "question": question,
         "choices": choices,
         "choices_speech": "".join(f"{c['letter']}，{c['text']}。" for c in choices),
@@ -270,7 +283,10 @@ def checklist(request):
             return render(request, "education/checklist_done.html")
     else:
         form = ChecklistForm()
-    return render(request, "education/checklist.html", {"form": form, "source": SOURCE_722})
+    return render(request, "education/checklist.html", {
+        "form": form, "source": SOURCE_722,
+        "checklist_audio": playlist([label for _, label in CHECKLIST_ITEMS]),
+    })
 
 
 def checklist_recently_done(request):

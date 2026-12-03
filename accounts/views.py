@@ -41,8 +41,10 @@ def signup(request):
 
 @login_required
 def settings_page(request):
+    from education.speech import SPEECH_DIR
     return render(request, "accounts/settings.html", {
         "record_count": request.user.bp_records.count(),
+        "ai_clips": len(list(SPEECH_DIR.glob("*.mp3"))) + len(list(SPEECH_DIR.glob("*.wav"))),
     })
 
 

@@ -1,4 +1,4 @@
-{# 朗讀按鈕：target＝要唸的元素（CSS 選擇器），或 text＝直接給文字。瀏覽器不支援語音時會自動隱藏 #}
-<button type="button" class="speak-btn{% if big %} speak-big{% endif %}" data-speak{% if target %} data-speak-target="{{ target }}"{% endif %}{% if text %} data-speak-text="{{ text }}"{% endif %} aria-pressed="false">
+{# 朗讀按鈕：target＝要唸的元素（CSS 選擇器）或 text＝文字；audio＝AI 預錄語音網址（空白分隔，選填）。不支援時自動隱藏 #}
+<button type="button" class="speak-btn" data-speak{% if target %} data-speak-target="{{ target }}"{% endif %}{% if text %} data-speak-text="{{ text }}"{% endif %}{% if audio %} data-speak-audio="{{ audio }}"{% endif %} aria-pressed="false">
   <span aria-hidden="true">🔊</span> <span data-speak-label>{{ label|default:"朗讀" }}</span>
 </button>

@@ -45,7 +45,7 @@
       startBtn.hidden = true; resetBtn.hidden = false;
       if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
       beep();
-      if (window.Speak) window.Speak.say("時間到，可以開始量血壓了");
+      if (window.Speak) window.Speak.say("時間到，可以開始量血壓了", box.dataset.doneAudio);
       // 自動勾選「已經靜坐休息 5 分鐘」（使用者仍可自己取消）
       const cb = box.dataset.check && document.querySelector(`input[name="${box.dataset.check}"]`);
       if (cb && !cb.checked) {

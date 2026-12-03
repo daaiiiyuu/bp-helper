@@ -37,7 +37,7 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 
 手機開 `http://<電腦的區網 IP>:8000/`，或在電腦開 `/qr/` 直接掃碼。
 
-**執行測試：** `python manage.py test`（70 個測試，其中包含藍牙解析器的 JavaScript 測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
+**執行測試：** `python manage.py test`（80 個測試，其中包含藍牙解析器的 JavaScript 測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
 
 ---
 
@@ -120,7 +120,7 @@ open -e .env             # 在 GEMINI_API_KEY= 或 ANTHROPIC_API_KEY= 後面貼�
 | 記住我（90 天） | 登入頁預設勾選，長輩不用常常重新登入；用別人的手機時可以取消 |
 | 字體大小（標準／大／特大） | 頂部「Aa」按鈕依序切換：標準 17px → 大 22px（約 1.3 倍）→ 特大 27px（約 1.6 倍），會記在這台裝置。導覽列、步驟列、圖表、數字輸入框都一起放大；特大時部分並排的區塊改成上下排。已在 360px／390px 寬度、三種字級下逐頁檢查不會超出畫面 |
 | 防止重複送出 | 網路慢時連按兩下「儲存」只會存一筆 |
-| 🔊 語音朗讀 | 衛教每一頁、測驗題目與選項、答題解說、檢查清單都有「朗讀」按鈕；用瀏覽器內建語音（優先台灣中文，語速 0.9 倍），不需網路服務或 API Key；再按一次停止；不支援的瀏覽器自動隱藏按鈕（`static/js/speak.js`） |
+| 🔊 語音朗讀 | 衛教每一頁、測驗題目與選項、答題解說、檢查清單都有「朗讀」按鈕，再按一次停止。**有 AI 預錄語音就播預錄檔**（自然、每支手機都一樣）；沒有的內容用**手機內建語音**，並自動挑最自然的中文語音（台灣中文、Natural／增強版優先）。「我的」頁面可以選語音、調語速（慢／一般／快）、試聽（`static/js/speak.js`） |
 | ⏱️ 靜坐 5 分鐘倒數 | 量血壓「準備」步驟與檢查清單頁。依國健署「量測前靜坐休息五分鐘」。倒數時保持螢幕亮著（Screen Wake Lock）；時間到會震動＋提示音＋語音提醒，並自動勾選「已靜坐休息 5 分鐘」（可取消）。用結束時間計算剩餘秒數，手機切到背景也不會算錯（`static/js/rest_timer.js`） |
 | 📱 加到主畫面（PWA） | 有 App 圖示、全螢幕開啟；Android／電腦版 Chrome 顯示「加到主畫面」按鈕，iPhone 顯示「分享 → 加入主畫面」教學。Service Worker **只快取公開檔案**（CSS、JS、圖示），血壓紀錄等網頁一律向伺服器要、不存在手機快取；沒網路時顯示離線頁（`education/pwa.py`、`static/sw.js`）。需要 https 或 localhost |
 | 帳號設定 | 修改密碼（本站不收 Email，所以無法寄信重設密碼）、下載全部紀錄、刪除帳號（需再輸入密碼，血壓紀錄會一併刪除） |
@@ -218,6 +218,32 @@ bp_helper/
 ├── templates/base.html  共用版型與導覽列
 └── static/css/site.css  全站樣式
 ```
+
+---
+
+## 四之一、預錄語音（Gemini 或 Mac 內建語音）
+
+衛教 13 頁、題庫（題目、選項、解說）、檢查清單、提示語都是固定內容，所以**事先錄好一次**，存成 MP3 放在 `static/speech/` 並一起進 GitHub。之後播放時不需要 API Key、不呼叫任何服務，老師拿到 ZIP 也聽得到。
+
+| 聲音來源 | 指令 | 優點 | 限制 |
+|---|---|---|---|
+| Google Gemini | `python manage.py generate_speech` | 最自然，可以指定語氣（預設溫暖、稍慢） | 需要 `.env` 的 `GEMINI_API_KEY`；**免費方案的語音額度很少**，可能要分好幾天才錄得完 |
+| Mac 內建語音 | `python manage.py generate_speech --engine macos` | 不用 Key、不限次數、一分鐘內錄完 | 只能在 Mac 上產生；音質取決於下載的聲音 |
+
+使用 Mac 語音前，建議先到「系統設定 → 輔助使用 → 朗讀內容 → 系統聲音 → 管理聲音」下載**中文（台灣）**的「美佳」**優化（Enhanced）或高品質（Premium）**版本，然後用 `python manage.py generate_speech --list-voices` 確認，程式會自動挑最好的那個。
+
+```bash
+python manage.py generate_speech --dry-run   # 看還缺幾段
+python manage.py generate_speech             # Gemini（預設聲音 Sulafat：溫暖；--voice 可換）
+python manage.py generate_speech --engine macos            # Mac 內建語音（--voice 可指定、--rate 調語速）
+```
+
+- **可以中斷**：已經產生的會跳過。Gemini 遇到「每分鐘」額度會自動等一下再繼續；遇到「每天」額度會停下來，並顯示上限次數
+- **同一段朗讀最好用同一種聲音**：換聲音來源或聲音前，先 `rm static/speech/*.mp3` 清空再重錄
+- **測驗選項是隨機排序的**：題目、每個選項、A／B／C 分開錄，播放時依畫面上的順序接起來
+- **內容改了**：檔名是「文字內容的雜湊」，文字一改就會被視為新的一段；重新執行指令補上即可，`--prune` 可刪掉不再使用的舊檔
+- 只要其中一段沒有預錄，那一整段朗讀就改用手機語音，避免講到一半聲音換人
+- 對照表：`static/speech/index.json`（每個檔案對應哪一句話、用哪個聲音）
 
 ---
 

@@ -1,5 +1,5 @@
-{# 靜坐 5 分鐘倒數。check＝時間到時要自動勾選的核取方塊 name（沒有就不勾） #}
-<div class="rest-timer" data-rest-timer data-seconds="300"{% if check %} data-check="{{ check }}"{% endif %}>
+{% load speech %}{# 靜坐 5 分鐘倒數。check＝時間到時要自動勾選的核取方塊 name（沒有就不勾） #}
+<div class="rest-timer" data-rest-timer data-seconds="300" data-done-audio="{% speech_phrase 'timer_done' %}"{% if check %} data-check="{{ check }}"{% endif %}>
   <div class="rt-face">
     <span class="rt-icon" aria-hidden="true">⏱️</span>
     <div>

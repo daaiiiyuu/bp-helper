@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load speech %}
 {% load static %}
 {% block title %}量測前檢查清單<script src="{% static 'js/rest_timer.js' %}?v={{ static_v }}"></script>
 {% endblock %}
@@ -6,7 +7,7 @@
 <h1>量測前檢查清單</h1>
 <div class="read-row">
   <p class="muted" style="margin:0">每一項都確認後再開始量測，量出來的數值才準確。</p>
-  {% include "_speak.html" with target=".checklist .check-item span" label="朗讀清單" %}
+  {% include "_speak.html" with target=".checklist .check-item span" audio=checklist_audio label="朗讀清單" %}
 </div>
 {% include "_rest_timer.html" with check="rested" %}
 <form method="post" class="card" novalidate>

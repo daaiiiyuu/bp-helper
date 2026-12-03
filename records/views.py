@@ -28,6 +28,7 @@ from .forms import ChallengeForm, DateFilterForm, RecordEditForm, RecordForm, gu
 from .models import BloodPressureRecord, Challenge722
 from .progress import compute_progress, rolling_progress
 from .vision import VisionError, recognize
+from education.speech import playlist
 
 Period = BloodPressureRecord.Period
 
@@ -131,6 +132,7 @@ def record_create(request):
         "form": form,
         "checklist_mode": mode,
         "checklist_items": CHECKLIST_ITEMS,
+        "checklist_audio": playlist([label for _, label in CHECKLIST_ITEMS]),
         "vision_enabled": bool(settings.VISION_API_KEY),
         "vision_provider": {"gemini": "Google Gemini", "claude": "Anthropic Claude"}.get(settings.VISION_PROVIDER, ""),
         "vision_free_tier": settings.VISION_PROVIDER == "gemini",

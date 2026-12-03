@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load speech %}
 {% load static %}
 {% block title %}量血壓{% endblock %}
 {% block content %}
@@ -39,7 +40,7 @@
     {% else %}
       <div class="read-row">
         <p class="muted" style="margin:0">逐項確認，全部打勾就可以開始量。</p>
-        {% include "_speak.html" with target=".wstep[data-step='1'] .check-item span" label="朗讀清單" %}
+        {% include "_speak.html" with target=".wstep[data-step='1'] .check-item span" audio=checklist_audio label="朗讀清單" %}
       </div>
       <ul class="checklist">
         {% for f in form.checklist_fields %}

@@ -385,3 +385,193 @@ class AccessibilityAndPwaTests(TestCase):
         self.assertIn('req.mode === "navigate"', js)       # 網頁一律向伺服器要
         self.assertIn('startsWith("/static/")', js)         # 只快取公開檔案
         self.assertEqual(self.client.get("/offline/").status_code, 200)
+
+
+# ----------------------------------------------------------------------
+# AI 預錄語音（generate_speech）：用假的 Gemini 回應，寫到暫存資料夾
+# ----------------------------------------------------------------------
+import base64 as _b64
+import json as _json
+import urllib.error as _uerr
+import wave as _wave
+from io import BytesIO as _BytesIO, StringIO as _StringIO
+from pathlib import Path as _Path
+from unittest import mock as _mock
+
+from django.core.management import call_command as _call
+
+
+def _wav_bytes(seconds=0.3, rate=24000):
+    buf = _BytesIO()
+    with _wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(b"\x00\x01" * int(rate * seconds))
+    return buf.getvalue()
+
+
+def _fake_response(payload):
+    return _mock.MagicMock(__enter__=lambda s: _BytesIO(_json.dumps(payload).encode()),
+                           __exit__=lambda *a: False)
+
+
+def _fake_tts(calls):
+    """新版 Interactions API 的回應格式"""
+    def fake(req, timeout=None):
+        body = _json.loads(req.data)
+        calls.append(body["input"][0]["content"][0]["text"])
+        assert req.full_url.endswith("/v1beta/interactions")
+        assert body["generation_config"]["speech_config"][0]["voice"]
+        return _fake_response({"steps": [{"type": "model_output", "content": [
+            {"type": "audio", "data": _b64.b64encode(_wav_bytes()).decode()}]}]})
+    return fake
+
+
+class SpeechTests(TestCase):
+    def setUp(self):
+        self.tmp = _Path(tempfile.mkdtemp())
+        self.patches = [_mock.patch("education.speech.SPEECH_DIR", self.tmp),
+                        _mock.patch("education.management.commands.generate_speech.SPEECH_DIR", self.tmp),
+                        _mock.patch("education.management.commands.generate_speech.time.sleep", lambda s: None)]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_cmd(self, *args, fake=None):
+        out = _StringIO()
+        with self.settings(GEMINI_API_KEY="gem-key"), \
+                _mock.patch("education.management.commands.generate_speech.urllib.request.urlopen", fake):
+            _call("generate_speech", *args, stdout=out)
+        return out.getvalue()
+
+    def test_dry_run_counts_all_fixed_texts(self):
+        from .speech import all_texts
+        out = self.run_cmd("--dry-run")
+        self.assertIn(f"還缺 {len(all_texts())} 段", out)
+        self.assertGreater(len(all_texts()), 150)  # 衛教 26＋題庫 30 題（題目、解說、選項）＋清單＋短句
+
+    def test_generates_mp3_then_skips_existing(self):
+        calls = []
+        out = self.run_cmd("--limit", "5", fake=_fake_tts(calls))
+        self.assertEqual(len(calls), 5)
+        mp3s = list(self.tmp.glob("*.mp3"))
+        self.assertEqual(len(mp3s), 5)
+        self.assertTrue(mp3s[0].read_bytes()[:3] in (b"ID3",) or mp3s[0].read_bytes()[0] == 0xFF)  # MP3 檔頭
+        self.assertTrue((self.tmp / "index.json").exists())
+        calls2 = []
+        self.run_cmd("--limit", "5", fake=_fake_tts(calls2))
+        self.assertTrue(set(calls).isdisjoint(calls2))  # 已經有的不會再產生
+
+    @staticmethod
+    def _quota_body(per_day, retry="3s", limit="10"):
+        quota_id = "GenerateRequestsPerDayPerProjectPerModel-FreeTier" if per_day else "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
+        return _json.dumps({"error": {"code": 429, "details": [
+            {"@type": "type.googleapis.com/google.rpc.QuotaFailure",
+             "violations": [{"quotaId": quota_id, "quotaValue": limit}]},
+            {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": retry}]}}).encode()
+
+    def test_per_day_quota_stops_with_clear_message(self):
+        from django.core.management.base import CommandError
+        body = self._quota_body(per_day=True)
+        def fake(req, timeout=None):
+            raise _uerr.HTTPError(req.full_url, 429, "quota", {}, _BytesIO(body))
+        with self.assertRaises(CommandError) as cm:
+            self.run_cmd(fake=fake)
+        self.assertIn("今天的免費額度用完", str(cm.exception))
+        self.assertIn("上限 10 次", str(cm.exception))
+        self.assertIn("--engine macos", str(cm.exception))
+
+    def test_per_minute_quota_waits_then_continues(self):
+        state = {"n": 0}
+        ok = _fake_tts([])
+        body = self._quota_body(per_day=False)
+        def fake(req, timeout=None):
+            state["n"] += 1
+            if state["n"] == 2:   # 第 2 次呼叫遇到「每分鐘」額度 → 等一下再試
+                raise _uerr.HTTPError(req.full_url, 429, "quota", {}, _BytesIO(body))
+            return ok(req, timeout)
+        out = self.run_cmd("--limit", "3", fake=fake)
+        self.assertIn("每分鐘的額度用完", out)
+        self.assertEqual(len(list(self.tmp.glob("*.mp3"))), 3)
+
+    def test_quota_on_generate_content_path_is_handled(self):
+        """先前的 bug：舊版 API 路徑遇到 429 會直接當掉"""
+        from django.core.management.base import CommandError
+        body = self._quota_body(per_day=True)
+        def fake(req, timeout=None):
+            if req.full_url.endswith("/interactions"):
+                raise _uerr.HTTPError(req.full_url, 404, "nf", {}, _BytesIO(b"{}"))
+            raise _uerr.HTTPError(req.full_url, 429, "quota", {}, _BytesIO(body))
+        with self.assertRaises(CommandError) as cm:
+            self.run_cmd(fake=fake)
+        self.assertIn("今天的免費額度用完", str(cm.exception))
+
+    def test_parse_mac_voices_and_pick_best(self):
+        from .management.commands.generate_speech import best_mac_voice, parse_say_voices
+        out = ("Samantha            en_US    # Hello, my name is Samantha.\n"
+               "Meijia              zh_TW    # 您好，我叫美佳。\n"
+               "Meijia (Enhanced)   zh_TW    # 您好，我叫美佳。\n"
+               "Tingting            zh_CN    # 你好，我叫婷婷。\n")
+        voices = parse_say_voices(out)
+        self.assertEqual([v[0] for v in voices], ["Meijia", "Meijia (Enhanced)", "Tingting"])
+        self.assertEqual(best_mac_voice(voices), "Meijia (Enhanced)")
+
+    def test_mac_engine_uses_say(self):
+        from .management.commands import generate_speech as gs
+        calls = []
+        def fake_run(cmd, **kw):
+            if cmd[:3] == ["say", "-v", "?"]:
+                return _mock.MagicMock(stdout="Meijia (Premium)   zh_TW    # 您好\n")
+            calls.append(cmd)
+            _Path(cmd[cmd.index("-o") + 1]).write_bytes(_wav_bytes())
+            return _mock.MagicMock()
+        with _mock.patch.object(gs.shutil, "which", return_value="/usr/bin/say"), \
+                _mock.patch.object(gs.subprocess, "run", fake_run):
+            out = self.run_cmd("--engine", "macos", "--limit", "2")
+        self.assertIn("Mac：Meijia (Premium)", out)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("--data-format=LEI16@24000", calls[0])
+        self.assertEqual(len(list(self.tmp.glob("*.mp3"))), 2)
+
+    def test_falls_back_to_generate_content_format(self):
+        pcm = b"\x00\x01" * 2400
+        def fake(req, timeout=None):
+            if req.full_url.endswith("/interactions"):
+                raise _uerr.HTTPError(req.full_url, 404, "not found", {}, None)
+            body = _json.loads(req.data)
+            assert body["generationConfig"]["responseModalities"] == ["AUDIO"]
+            return _fake_response({"candidates": [{"content": {"parts": [{"inlineData": {
+                "mimeType": "audio/L16;codec=pcm;rate=24000", "data": _b64.b64encode(pcm).decode()}}]}}]})
+        self.run_cmd("--limit", "1", fake=fake)
+        self.assertEqual(len(list(self.tmp.glob("*.mp3"))), 1)
+
+    def test_playlist_only_when_every_clip_exists(self):
+        from .speech import clip_path, playlist
+        clip_path("甲").write_bytes(b"x")
+        self.assertEqual(playlist(["甲", "乙"]), "")           # 缺一段 → 整段改用手機語音
+        clip_path("乙").write_bytes(b"x")
+        self.assertEqual(len(playlist(["甲", "乙"]).split()), 2)
+
+    def test_pages_use_clips_in_displayed_order(self):
+        from .content import TOPIC_BY_SLUG
+        from .speech import LETTERS, clip_path, clip_url
+        step = TOPIC_BY_SLUG["posture"]["steps"][0]
+        for t in (step["title"], step["body"]):
+            clip_path(t).write_bytes(b"x")
+        r = self.client.get(reverse("education:topic_step", args=["posture", 1]))
+        self.assertContains(r, f'data-speak-audio="{clip_url(step["title"])} {clip_url(step["body"])}"')
+
+        self.client.get(reverse("education:quiz_start"))
+        item = self.client.session["quiz"]["questions"][0]
+        q = Question.objects.get(pk=item["id"])
+        by_id = {c.pk: c for c in q.choices.all()}
+        texts = [q.text]
+        for i, cid in enumerate(item["choices"]):
+            texts += [LETTERS[i], by_id[cid].text]
+        for t in texts:
+            clip_path(t).write_bytes(b"x")
+        r = self.client.get(reverse("education:quiz_question", args=[1]))
+        self.assertEqual(r.context["question_audio"].split(), [clip_url(t) for t in texts])
