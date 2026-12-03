@@ -5,9 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e7c80">
   <title>{% block title %}居家量血壓小幫手{% endblock %}｜居家血壓量測衛教與紀錄系統</title>
-  {# 大字模式：在畫面出現前就套用，避免字體先小後大閃一下 #}
-  <script>try { if (localStorage.getItem("bigText") === "1") document.documentElement.classList.add("big"); } catch (e) {}</script>
+  {# 字體大小：在畫面出現前就套用，避免字體先小後大閃一下 #}
+  <script>
+    // 字級：標準／大／特大，記在這台裝置的瀏覽器裡；在畫面出現前就套用，避免字先小後大閃一下
+    try {
+      let size = localStorage.getItem("textSize");
+      if (!size && localStorage.getItem("bigText") === "1") size = "big";  // 舊版設定
+      if (size === "big" || size === "huge") document.documentElement.classList.add(size);
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="{% static 'css/site.css' %}?v={{ static_v }}">
+  {# 加到主畫面（PWA）：Android 讀 manifest，iPhone 讀 apple-* 設定 #}
+  <link rel="manifest" href="{% url 'manifest' %}">
+  <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="量血壓">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
 </head>
 <body>
@@ -17,8 +31,8 @@
         <span class="brand-mark" aria-hidden="true">♥</span><span class="brand-text">居家量血壓小幫手</span>
       </a>
       <div class="topbar-right">
-        <button type="button" class="link-btn" data-toggle-bigtext aria-label="切換大字模式">
-          <span class="aa">Aa</span> <span data-bigtext-state>大字</span>
+        <button type="button" class="link-btn" data-toggle-bigtext aria-label="切換字體大小">
+          <span class="aa">Aa</span> <span data-bigtext-state>標準</span>
         </button>
         {% if not user.is_authenticated %}
           <a class="topbar-login" href="{% url 'accounts:login' %}">登入</a>
@@ -54,23 +68,50 @@
     115-1 Web 程式設計 · 李佳蓁、李岱諭、陳戎慈 · <a href="{% url 'education:qr' %}">分享本站 QR Code</a>
   </footer>
 
+  <script src="{% static 'js/speak.js' %}?v={{ static_v }}"></script>
   <script>
   (function () {
-    /* ---- 大字模式切換（記在這台手機的瀏覽器裡） ---- */
+    /* ---- 字體大小：標準 → 大 → 特大 → 標準（記在這台裝置的瀏覽器裡） ---- */
     const root = document.documentElement;
+    const SIZES = [["", "標準"], ["big", "大"], ["huge", "特大"]];
+    const current = () => root.classList.contains("huge") ? 2 : root.classList.contains("big") ? 1 : 0;
     function label() {
-      const on = root.classList.contains("big");
-      document.querySelectorAll("[data-bigtext-state]").forEach(el => {
-        el.textContent = el.closest(".topbar") ? (on ? "一般" : "大字") : (on ? "開啟" : "關閉");
-      });
+      const name = SIZES[current()][1];
+      document.querySelectorAll("[data-bigtext-state]").forEach(el => { el.textContent = name; });
     }
     document.querySelectorAll("[data-toggle-bigtext]").forEach(btn => btn.addEventListener("click", e => {
       e.preventDefault();
-      const on = root.classList.toggle("big");
-      try { localStorage.setItem("bigText", on ? "1" : "0"); } catch (err) {}
+      const next = (current() + 1) % SIZES.length;
+      root.classList.remove("big", "huge");
+      if (SIZES[next][0]) root.classList.add(SIZES[next][0]);
+      try { localStorage.setItem("textSize", SIZES[next][0]); } catch (err) {}
       label();
     }));
     label();
+
+    /* ---- 加到主畫面（PWA） ---- */
+    // Service Worker 只能在 https 或 localhost 註冊
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register("{% url 'service_worker' %}").catch(() => {});
+    }
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    let installEvent = null;
+    // Android／電腦版 Chrome：瀏覽器判斷可以安裝時才會觸發，這時才顯示「安裝」按鈕
+    window.addEventListener("beforeinstallprompt", e => {
+      e.preventDefault(); installEvent = e;
+      document.querySelectorAll("[data-install]").forEach(el => { el.hidden = false; });
+    });
+    document.querySelectorAll("[data-install-btn]").forEach(btn => btn.addEventListener("click", async () => {
+      if (!installEvent) return;
+      installEvent.prompt();
+      await installEvent.userChoice;
+      installEvent = null;
+      document.querySelectorAll("[data-install]").forEach(el => { el.hidden = true; });
+    }));
+    // iPhone 不會自動跳安裝，改顯示「分享 → 加入主畫面」教學
+    if (isIOS && !standalone) document.querySelectorAll("[data-install-ios]").forEach(el => { el.hidden = false; });
+    if (standalone) document.querySelectorAll("[data-installed]").forEach(el => { el.hidden = false; });
 
     /* ---- 防止重複送出：按一次之後鎖住按鈕（網路慢時連按兩下不會存兩筆） ---- */
     document.addEventListener("submit", e => {

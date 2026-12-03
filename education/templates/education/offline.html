@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}目前離線{% endblock %}
+{% block content %}
+<div class="card" style="text-align:center">
+  <div style="font-size:3rem" aria-hidden="true">📶</div>
+  <h1>目前沒有網路</h1>
+  <p>連上網路後再重新整理，就可以繼續使用。</p>
+  <p class="muted">為了保護你的資料，血壓紀錄不會存在手機裡，所以需要網路才能查看與記錄。</p>
+  <button class="btn btn-block" onclick="location.reload()">重新整理</button>
+</div>
+{% endblock %}

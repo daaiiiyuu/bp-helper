@@ -1,0 +1,16 @@
+{# 靜坐 5 分鐘倒數。check＝時間到時要自動勾選的核取方塊 name（沒有就不勾） #}
+<div class="rest-timer" data-rest-timer data-seconds="300"{% if check %} data-check="{{ check }}"{% endif %}>
+  <div class="rt-face">
+    <span class="rt-icon" aria-hidden="true">⏱️</span>
+    <div>
+      <b class="rt-time" data-rt-time aria-live="off">05:00</b>
+      <small class="rt-msg" data-rt-msg>量之前先靜坐休息 5 分鐘</small>
+    </div>
+  </div>
+  <div class="rt-bar"><span data-rt-bar></span></div>
+  <div class="rt-actions">
+    <button type="button" class="btn btn-sm" data-rt-start>開始靜坐 5 分鐘</button>
+    <button type="button" class="btn btn-outline btn-sm" data-rt-reset hidden>重新計時</button>
+  </div>
+  <p class="source" style="margin:6px 0 0">依據：國健署「量測前靜坐休息五分鐘」</p>
+</div>

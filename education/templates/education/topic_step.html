@@ -15,8 +15,11 @@
       {% include "education/illus/"|add:item.illus|add:".html" %}
     {% endif %}
   </div>
-  <h2>{{ item.title }}</h2>
-  <p>{{ item.body }}</p>
+  <div class="read-row">
+    <h2 class="step-read">{{ item.title }}</h2>
+    {% include "_speak.html" with target=".step-read" %}
+  </div>
+  <p class="step-read">{{ item.body }}</p>
 
   <div class="step-nav">
     {% if prev_step %}

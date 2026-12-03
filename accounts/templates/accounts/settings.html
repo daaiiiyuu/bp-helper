@@ -7,10 +7,11 @@
   <div class="settings-list">
     <a href="{% url 'accounts:password_change' %}"><span>🔑 修改密碼</span><span class="go">›</span></a>
     <a href="{% url 'records:export' %}"><span>📄 下載全部紀錄（CSV）</span><span class="go">›</span></a>
-    <a href="#" data-toggle-bigtext><span>🔠 大字模式：<b data-bigtext-state>關閉</b></span><span class="go">切換</span></a>
+    <a href="#" data-toggle-bigtext><span>🔠 字體大小：<b data-bigtext-state>標準</b></span><span class="go">切換（標準／大／特大）</span></a>
     <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit"><span>🚪 登出</span><span class="go">›</span></button></form>
   </div>
 </div>
+{% include "_install.html" with show_installed=True %}
 <div class="card">
   <h2>刪除帳號</h2>
   <p class="muted">刪除後，你的帳號與所有血壓紀錄都會永久刪除，無法復原。建議先下載 CSV 備份。</p>

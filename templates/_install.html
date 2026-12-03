@@ -1,0 +1,15 @@
+{# 加到主畫面：依手機顯示對應的說明，三段平常都隱藏，由 base.html 的程式判斷要顯示哪一段 #}
+<div class="install-box" data-install hidden>
+  <b>📱 把「量血壓」加到手機主畫面</b>
+  <p>像 App 一樣，從主畫面一點就打開。</p>
+  <button type="button" class="btn btn-sm" data-install-btn>加到主畫面</button>
+</div>
+<div class="install-box" data-install-ios hidden>
+  <b>📱 把「量血壓」加到 iPhone 主畫面</b>
+  <ol>
+    <li>用 <b>Safari</b> 開啟這個網站</li>
+    <li>點下方的「分享」按鈕 <span aria-hidden="true">⬆️</span></li>
+    <li>選「加入主畫面」，再按「新增」</li>
+  </ol>
+</div>
+{% if show_installed %}<div class="install-box installed" data-installed hidden>✓ 已經從主畫面開啟</div>{% endif %}

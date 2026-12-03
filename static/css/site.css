@@ -24,7 +24,8 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; font-size: 17px; }   /* 長輩使用：比一般網站大一點 */
-html.big { font-size: 21px; }                                  /* 大字模式：約放大 1.25 倍 */
+html.big { font-size: 22px; }                                  /* 大字：約 1.3 倍 */
+html.huge { font-size: 27px; }                                 /* 特大：約 1.6 倍 */
 body {
   margin: 0;
   overflow-x: hidden;
@@ -487,3 +488,84 @@ input[type=date], input[type=datetime-local] { -webkit-appearance: none; appeara
 .num-field.needs-check .num-wrap input { background: #fff8d6; border-color: #e6b800; }
 .cap-preview[hidden] { display: none; }   /* 還沒拍照時不要出現空的圖片框 */
 .cap-note { font-size: .8rem; color: var(--muted); margin: 6px 0 0; line-height: 1.5; }
+
+
+/* ==========================================================
+   字級放大（大／特大）：原本固定大小的導覽列、步驟列、圖表也一起放大
+   ========================================================== */
+:is(html.big, html.huge) { line-height: 1.6; }
+:is(html.big, html.huge) .brand { font-size: 20px; }
+:is(html.big, html.huge) .link-btn { font-size: 17px; padding: 4px 14px; }
+:is(html.big, html.huge) .topbar-inner { height: 60px; }
+:is(html.big, html.huge) .tabbar a { font-size: 15px; }
+:is(html.big, html.huge) .tabbar svg { width: 30px; height: 30px; }
+:is(html.big, html.huge) .tabbar .plus { width: 64px; height: 64px; margin-top: -30px; }
+:is(html.big, html.huge) .tabbar .plus svg { width: 30px; height: 30px; }
+:is(html.big, html.huge) .stepper li { font-size: 15px; }
+:is(html.big, html.huge) .stepper li span { width: 36px; height: 36px; font-size: 17px; }
+:is(html.big, html.huge) .stepper li:not(:first-child)::before { top: 18px; }
+:is(html.big, html.huge) .chart .grid text, :is(html.big, html.huge) .chart .xl text { font-size: 26px; }
+:is(html.big, html.huge) .monitor { max-width: 290px; }
+:is(html.big, html.huge) .num-field { grid-template-columns: 1fr 9em; }
+:is(html.big, html.huge) .rec .when { flex-basis: 5.2em; }
+:is(html.big, html.huge) body { padding-bottom: 100px; }
+html.huge .tabbar a { font-size: 16px; }
+html.huge .brand-text { display: none; }                /* 特大時標題列只留圖示，避免擠到換行 */
+html.huge .num-field { grid-template-columns: 1fr; }   /* 特大：說明與輸入框上下排 */
+html.huge .slots { grid-template-columns: 1fr; }        /* 首頁「今天」早晚改成上下排 */
+html.huge .quick-links { grid-template-columns: 1fr; }
+html.huge .rule722 { grid-template-columns: 1fr; }
+html.huge .stats { grid-template-columns: 1fr; }
+html.huge .filter { grid-template-columns: 1fr; }
+html.huge .week { gap: 3px; }
+html.huge .week .d { font-size: .58rem; }
+:is(html.big) .week .d { font-size: .68rem; }
+html.huge .steps3 li { flex-wrap: wrap; }
+html.huge .rec { flex-wrap: wrap; }
+@media (min-width: 900px) {
+  :is(html.big, html.huge) .tabbar { top: 60px; }
+  :is(html.big, html.huge) .tabbar a { font-size: 18px; }
+  :is(html.big, html.huge) .tabbar .plus { width: 34px; height: 34px; margin: 0; }
+  html.huge .brand-text { display: inline; }
+}
+
+/* 表格比畫面寬時（大字／特大），可以左右滑動；列印時照常完整顯示 */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+:is(html.big, html.huge) .report-table, :is(html.big, html.huge) .report-meta { min-width: 30em; }
+@media print { .table-scroll { overflow: visible; } .report-table, .report-meta { min-width: 0 !important; } }
+
+/* ---------- 語音朗讀 ---------- */
+.read-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.read-row h2 { margin-bottom: 6px; }
+.speak-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 14px;
+  border: 2px solid var(--primary); border-radius: 999px; background: #fff; color: var(--primary);
+  font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; white-space: nowrap; margin-bottom: 10px; }
+.speak-btn:hover { background: var(--primary-soft); }
+.speak-btn.speaking { background: var(--primary); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+.speak-btn[hidden] { display: none; }
+.feedback .speak-btn { float: right; margin: 0 0 6px 8px; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(14,124,128,.18); } }
+html.huge .read-row { flex-direction: column; }
+
+/* ---------- 靜坐 5 分鐘倒數 ---------- */
+.rest-timer { background: var(--primary-soft); border-radius: 14px; padding: 14px; margin: 4px 0 14px; }
+.rt-face { display: flex; align-items: center; gap: 12px; }
+.rt-icon { font-size: 2rem; }
+.rt-time { display: block; font-size: 2.4rem; font-weight: 800; color: var(--ink); line-height: 1.1;
+  font-variant-numeric: tabular-nums; }
+.rt-msg { color: var(--primary-dark); font-weight: 600; }
+.rt-bar { height: 8px; background: #fff; border-radius: 999px; overflow: hidden; margin: 10px 0; }
+.rt-bar span { display: block; height: 100%; width: 0; background: var(--primary); transition: width .25s linear; }
+.rt-actions { display: flex; gap: 8px; }
+.rt-actions .btn { flex: 1; }
+.rt-actions [hidden] { display: none; }
+.rest-timer.done { background: var(--ok-soft); }
+.rest-timer.done .rt-time, .rest-timer.done .rt-msg { color: var(--ok); }
+
+/* ---------- 加到主畫面 ---------- */
+.install-box { background: #fff; border: 2px dashed var(--primary); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; }
+.install-box[hidden] { display: none; }
+.install-box b { color: var(--ink); }
+.install-box p, .install-box ol { margin: 6px 0 10px; }
+.install-box ol { padding-left: 22px; }
+.install-box.installed { border-style: solid; color: var(--ok); font-weight: 700; background: var(--ok-soft); }

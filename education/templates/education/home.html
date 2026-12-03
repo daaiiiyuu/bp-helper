@@ -48,6 +48,7 @@
 <p class="muted last-line">上次量測：{{ today.last.measured_at|date:"n/j H:i" }}　<b>{{ today.last.systolic }}/{{ today.last.diastolic }}</b> mmHg　心跳 {{ today.last.pulse }}　<a href="{% url 'records:list' %}">看全部紀錄 ›</a></p>
 {% endif %}
 
+{% include "_install.html" %}
 <div class="quick-links">
   <a href="{% url 'education:topics' %}"><span>📖</span>複習怎麼量</a>
   <a href="{% url 'education:checklist' %}"><span>✅</span>量測前檢查</a>

@@ -22,6 +22,9 @@
   {# ---------------- ① 準備 ---------------- #}
   <section class="wstep card" data-step="1">
     <h1 class="wtitle">量之前，先準備好</h1>
+    {% if checklist_mode != "none" %}
+      {% if checklist_mode == "full" %}{% include "_rest_timer.html" with check="check_rested" %}{% else %}{% include "_rest_timer.html" %}{% endif %}
+    {% endif %}
     {% if checklist_mode == "none" %}
       <div class="done-banner">✓ 剛剛已完成量測前檢查</div>
     {% elif checklist_mode == "quick" %}
@@ -34,7 +37,10 @@
         <ul>{% for key, label in checklist_items %}<li>{{ label }}</li>{% endfor %}</ul>
       </details>
     {% else %}
-      <p class="muted">逐項確認，全部打勾就可以開始量。</p>
+      <div class="read-row">
+        <p class="muted" style="margin:0">逐項確認，全部打勾就可以開始量。</p>
+        {% include "_speak.html" with target=".wstep[data-step='1'] .check-item span" label="朗讀清單" %}
+      </div>
       <ul class="checklist">
         {% for f in form.checklist_fields %}
         <li><label class="check-item{% if f.errors %} has-error{% endif %}">{{ f }}<span>{{ f.label }}</span></label></li>
@@ -126,6 +132,7 @@
 </form>
 
 <script src="{% static 'js/ble_bp.js' %}?v={{ static_v }}"></script>
+<script src="{% static 'js/rest_timer.js' %}?v={{ static_v }}"></script>
 <script>
 (function () {
   const form = document.getElementById("rec-form");

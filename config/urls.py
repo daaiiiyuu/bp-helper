@@ -10,7 +10,13 @@ admin.site.site_header = "居家量血壓小幫手｜管理後台"
 admin.site.site_title = "居家量血壓小幫手 後台"
 admin.site.index_title = "管理"
 
+from education import pwa
+
 urlpatterns = [
+    # 加到主畫面（PWA）
+    path("manifest.webmanifest", pwa.manifest, name="manifest"),
+    path("sw.js", pwa.service_worker, name="service_worker"),
+    path("offline/", pwa.offline, name="offline"),
     path("admin/", admin.site.urls),
     path("accounts/", include("accounts.urls")),   # 註冊／登入／登出
     path("records/", include("records.urls")),     # 血壓紀錄

@@ -211,6 +211,10 @@ def quiz_question(request, n):
     return render(request, "education/quiz_question.html", {
         "question": question,
         "choices": choices,
+        "choices_speech": "".join(f"{c['letter']}，{c['text']}。" for c in choices),
+        # 朗讀用：題目（結尾已有標點就不再加句號）＋選項
+        "question_speech": question.text + ("" if question.text.endswith(("？", "?", "。", "！")) else "。")
+                           + "".join(f"{c['letter']}，{c['text']}。" for c in choices),
         "position": n,
         "total": total,
         "progress": round(n / total * 100),

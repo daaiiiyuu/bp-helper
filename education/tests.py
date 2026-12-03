@@ -329,3 +329,59 @@ class OneCorrectChoiceTests(TestCase):
         self.assertFalse(self.formset([True, True, False]).is_valid())
         self.assertFalse(self.formset([False, False, False]).is_valid())
         self.assertFalse(self.formset([True]).is_valid())
+
+
+# ----------------------------------------------------------------------
+# 語音朗讀、靜坐倒數、加到主畫面（PWA）
+# ----------------------------------------------------------------------
+class AccessibilityAndPwaTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("amy", password="Bp-722-check")
+
+    def test_speak_buttons_on_learning_and_quiz(self):
+        r = self.client.get(reverse("education:topic_step", args=["posture", 1]))
+        self.assertContains(r, 'data-speak-target=".step-read"')
+        self.client.get(reverse("education:quiz_start"))
+        r = self.client.get(reverse("education:quiz_question", args=[1]))
+        self.assertContains(r, "朗讀題目和選項")
+        # 朗讀文字包含畫面上的 A／B／C 與選項內容
+        for c in r.context["choices"]:
+            self.assertIn(f"{c['letter']}，{c['text']}。", r.context["choices_speech"])
+
+    def test_rest_timer_on_checklist_and_record_form(self):
+        r = self.client.get(reverse("education:checklist"))
+        self.assertContains(r, 'data-check="rested"')
+        self.assertContains(r, "rest_timer.js")
+        self.client.login(username="amy", password="Bp-722-check")
+        r = self.client.get(reverse("records:create"))
+        self.assertContains(r, 'data-check="check_rested"')   # 新手模式：時間到自動勾「靜坐 5 分鐘」
+        # 剛在檢查清單頁完成過 → 量血壓頁不再顯示倒數
+        from education.content import CHECKLIST_ITEMS
+        self.client.post(reverse("education:checklist"), {k: "on" for k, _ in CHECKLIST_ITEMS})
+        self.assertNotContains(self.client.get(reverse("records:create")), "data-rest-timer")
+
+    def test_manifest_and_icons(self):
+        import json
+        from pathlib import Path
+        from django.conf import settings
+        r = self.client.get("/manifest.webmanifest")
+        self.assertEqual(r["Content-Type"], "application/manifest+json")
+        data = json.loads(r.content)
+        self.assertEqual(data["display"], "standalone")
+        self.assertEqual(data["start_url"], "/")
+        self.assertIn("maskable", {i.get("purpose") for i in data["icons"]})
+        for icon in data["icons"]:  # 圖示檔案真的存在、尺寸正確
+            from PIL import Image
+            path = Path(settings.BASE_DIR) / "static" / icon["src"].split("/static/", 1)[1]
+            w, h = Image.open(path).size
+            self.assertEqual(f"{w}x{h}", icon["sizes"])
+        self.assertContains(self.client.get(reverse("education:home")), 'rel="manifest"')
+
+    def test_service_worker_at_root_and_does_not_cache_pages(self):
+        r = self.client.get("/sw.js")
+        self.assertTrue(r["Content-Type"].startswith("application/javascript"))
+        self.assertIn("no-cache", r.get("Cache-Control", ""))
+        js = r.content.decode()
+        self.assertIn('req.mode === "navigate"', js)       # 網頁一律向伺服器要
+        self.assertIn('startsWith("/static/")', js)         # 只快取公開檔案
+        self.assertEqual(self.client.get("/offline/").status_code, 200)

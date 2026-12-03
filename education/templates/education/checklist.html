@@ -1,8 +1,14 @@
 {% extends "base.html" %}
-{% block title %}量測前檢查清單{% endblock %}
+{% load static %}
+{% block title %}量測前檢查清單<script src="{% static 'js/rest_timer.js' %}?v={{ static_v }}"></script>
+{% endblock %}
 {% block content %}
 <h1>量測前檢查清單</h1>
-<p class="muted">每一項都確認後再開始量測，量出來的數值才準確。</p>
+<div class="read-row">
+  <p class="muted" style="margin:0">每一項都確認後再開始量測，量出來的數值才準確。</p>
+  {% include "_speak.html" with target=".checklist .check-item span" label="朗讀清單" %}
+</div>
+{% include "_rest_timer.html" with check="rested" %}
 <form method="post" class="card" novalidate>
   {% csrf_token %}
   {% if form.errors %}<div class="form-errors">還有項目沒確認，請逐項檢查喔。</div>{% endif %}
@@ -14,4 +20,5 @@
   <button type="submit" class="btn btn-block" style="margin-top:16px">全部確認完成</button>
   <p class="source">依據：<a href="{{ source.url }}" target="_blank" rel="noopener">{{ source.name }}</a></p>
 </form>
+<script src="{% static 'js/rest_timer.js' %}?v={{ static_v }}"></script>
 {% endblock %}
