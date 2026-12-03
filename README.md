@@ -37,7 +37,7 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 
 手機開 `http://<電腦的區網 IP>:8000/`，或在電腦開 `/qr/` 直接掃碼。
 
-**執行測試：** `python manage.py test`（51 個測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
+**執行測試：** `python manage.py test`（66 個測試，其中包含藍牙解析器的 JavaScript 測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
 
 ---
 
@@ -74,6 +74,42 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 | 首頁（未登入） | 三個依序的步驟卡：① 學怎麼量 → ② 小測驗 → ③ 開始記錄 |
 | 量血壓 | 一步一頁：① 準備 → ② 第 1 遍 → ③ 第 2 遍 → ④ 確認儲存。每個數字一個大輸入框，旁邊是**血壓計螢幕示意圖**，正在填的那一行會亮起來、數字即時顯示，對照實機就知道哪個是收縮壓；最後一步顯示兩遍平均值再儲存。沒有 JavaScript 時四步會全部攤開，一樣能用 |
 | 我的紀錄 | 722 進度 → 依日期分組的紀錄（☀️ 早上／🌙 晚上）→ 趨勢圖；篩選與匯出平常收起來 |
+
+### 不用手打：拍照辨識、藍牙讀取
+
+在「量血壓」的第 1 遍／第 2 遍頁面，除了手動輸入，還可以：
+
+| 方式 | 怎麼運作 | 限制 |
+|---|---|---|
+| 📷 **拍照辨識** | 手機直接開相機拍血壓計螢幕 → 瀏覽器先縮小照片 → `POST /records/recognize/` → Django 呼叫 AI 影像辨識（**Google Gemini** 或 **Anthropic Claude**）→ 回傳收縮壓／舒張壓／心跳並填入欄位 | 需要設定 API Key（見下方）與網路；每個帳號每天最多 30 次（`VISION_DAILY_LIMIT`） |
+| 🔵 **藍牙讀取** | 瀏覽器的 Web Bluetooth 連線到血壓計，讀取藍牙聯盟標準「血壓服務」（Blood Pressure Service 0x1810）的量測值（0x2A35），量完自動帶入 | 只支援 Android／電腦版 Chrome、Edge（iPhone 不支援）；網址必須是 https 或 localhost；血壓計要支援標準藍牙血壓協定 |
+| 🧪 **模擬藍牙血壓計** | 網址加 `?demo=1` 才會出現。用符合標準格式的假資料，走跟真的藍牙**同一個**解析程式（`static/js/ble_bp.js`），給沒有藍牙血壓計時展示用 | 畫面上會標示「【示範】」 |
+
+**安全設計**
+- 自動帶入的數字一律**標黃色、請使用者對照血壓計確認**，不會自動存檔；使用者改過數字，黃色就會消失
+- 照片只在記憶體中處理，**不會存在伺服器**；上傳前在手機上就重新壓縮，照片裡的 GPS 等拍攝資訊會被去掉
+- AI 看不清楚時會回報失敗、請使用者重拍或手動輸入，不會用猜的；讀到的數字也會用跟手動輸入相同的規則檢查（範圍、收縮壓必須大於舒張壓）
+- 拍照辨識只是「幫忙輸入」，不做任何判讀或醫療建議
+
+**設定 API Key（拍照辨識用）**：Gemini 或 Claude 擇一
+
+| | Google Gemini | Anthropic Claude |
+|---|---|---|
+| 費用 | 有免費方案（有每日次數限制），不用儲值 | 需要儲值 |
+| 申請 | https://aistudio.google.com → Get API key | https://platform.claude.com |
+| `.env` 要填 | `GEMINI_API_KEY=` | `ANTHROPIC_API_KEY=` |
+| 預設模型 | `gemini-3.5-flash` | `claude-haiku-5-5` |
+| 資料使用 | 免費方案上傳的內容**可能被 Google 用於改善產品**，所以畫面上會提醒使用者只拍血壓計螢幕 | 依 Anthropic API 條款（使用前請自行確認） |
+
+```bash
+cp .env.example .env     # 複製範本
+open -e .env             # 在 GEMINI_API_KEY= 或 ANTHROPIC_API_KEY= 後面貼上你的 Key，存檔
+```
+設定完要重新啟動 `runserver`。兩個都填時用 `VISION_PROVIDER=gemini` 或 `claude` 指定。
+
+- `.env` 已寫在 `.gitignore`，**不會被上傳到 GitHub**；`.env.example` 只是範本
+- 沒有設定 Key 時，網站照常運作，按鈕會顯示「拍照辨識（未設定）」，其他功能不受影響
+- 自動測試會檢查程式碼裡沒有寫死任何 API Key；測試時用假的回應，不需要 Key 也能跑完全部測試
 
 ### 降低每次量測的阻力
 
@@ -172,6 +208,8 @@ bp_helper/
 │   ├── charts.py        趨勢圖座標計算
 │   ├── progress.py      722 進度計算（格子狀態、平均值）
 │   ├── calendar.py      產生 .ics 行事曆檔
+│   ├── vision.py        拍照辨識血壓（Gemini／Claude 影像辨識）
+│   ├── js_tests/        藍牙解析器的 JavaScript 測試
 │   └── management/commands/seed_demo.py   展示用假資料
 ├── accounts/            註冊／登入（記住我）、修改密碼、刪除帳號
 ├── templates/base.html  共用版型與導覽列

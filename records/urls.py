@@ -10,6 +10,7 @@ urlpatterns = [
     path("<int:pk>/edit/", views.record_edit, name="edit"),
     path("<int:pk>/delete/", views.record_delete, name="delete"),
     path("export.csv", views.export_csv, name="export"),
+    path("recognize/", views.recognize_photo, name="recognize"),   # 拍照辨識血壓（回傳 JSON）
     # 我的 722 週
     path("722/start/", views.challenge_start, name="challenge_start"),
     path("722/<int:pk>/", views.challenge_detail, name="challenge"),

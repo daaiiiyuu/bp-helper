@@ -9,6 +9,25 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
+def _load_dotenv(path):
+    """
+    讀取專案根目錄的 .env（KEY=VALUE 一行一個），放進環境變數。
+    .env 放 API Key 這類不能公開的設定，已寫在 .gitignore，不會進 GitHub。
+    範本見 .env.example。已經在環境變數設定的值優先，不會被覆蓋。
+    """
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_dotenv(BASE_DIR / ".env")
+
 # ---- 安全性相關：上線時務必用環境變數覆蓋 ----
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
@@ -101,6 +120,16 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"  # 部署時 collectstatic 的輸出位置
+
+# ---- 拍照辨識血壓（AI 影像辨識，可用 Gemini 或 Claude）----
+# .env 填了哪一家的 Key 就用哪一家；兩個都填時用 VISION_PROVIDER 指定（預設優先用 Gemini，因為有免費方案）
+# 都沒填時，拍照辨識按鈕會顯示「尚未設定」，手動輸入不受影響
+_GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
+_CLAUDE_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+VISION_PROVIDER = os.environ.get("VISION_PROVIDER") or ("gemini" if _GEMINI_KEY else "claude" if _CLAUDE_KEY else "")
+VISION_API_KEY = {"gemini": _GEMINI_KEY, "claude": _CLAUDE_KEY}.get(VISION_PROVIDER, "")
+VISION_MODEL = os.environ.get("VISION_MODEL") or {"gemini": "gemini-3.5-flash", "claude": "claude-haiku-5-5"}.get(VISION_PROVIDER, "")
+VISION_DAILY_LIMIT = int(os.environ.get("VISION_DAILY_LIMIT", "30"))  # 每個帳號每天最多辨識幾次（控制費用與免費額度）
 
 # ---- 使用者上傳的檔案（後台上傳的衛教圖片、題目圖片）----
 # 跟 db.sqlite3 一樣是「網站資料」，存在這台電腦上，不會進 GitHub（見 .gitignore）

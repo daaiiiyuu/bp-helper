@@ -470,3 +470,20 @@ input[type=date], input[type=datetime-local] { -webkit-appearance: none; appeara
 .step-illus img { display: block; width: 100%; max-height: 360px; object-fit: contain; }
 .q-image { display: block; width: 100%; max-height: 280px; object-fit: contain; margin: 0 0 14px;
   border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+
+/* ---------- 拍照辨識／藍牙讀取 ---------- */
+.capture { margin: 10px 0 4px; }
+.wizard.js .capture.js-only { display: block; }
+.capture-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cap-btn { flex: 1 1 140px; min-height: 44px; font-size: .95rem; padding: 0 12px; }
+.cap-btn.demo { border-style: dashed; }
+.cap-preview { display: block; max-width: 100%; max-height: 220px; margin: 10px auto 0; border-radius: 10px;
+  border: 1px solid var(--line); }
+.cap-status { margin: 8px 0 0; font-size: .92rem; font-weight: 600; min-height: 0; }
+.cap-status:empty { display: none; }
+.cap-status.busy { color: var(--primary-dark); }
+.cap-status.ok { color: var(--ok); }
+.cap-status.err { color: #b93a32; }
+.num-field.needs-check .num-wrap input { background: #fff8d6; border-color: #e6b800; }
+.cap-preview[hidden] { display: none; }   /* 還沒拍照時不要出現空的圖片框 */
+.cap-note { font-size: .8rem; color: var(--muted); margin: 6px 0 0; line-height: 1.5; }

@@ -7,10 +7,13 @@ records app 的 View：血壓紀錄新增、查詢（依日期篩選）、趨勢
 import csv
 from datetime import time, timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.http import HttpResponse
+from django.core.cache import cache
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -24,6 +27,7 @@ from .charts import build_trend_chart
 from .forms import ChallengeForm, DateFilterForm, RecordEditForm, RecordForm, guess_period
 from .models import BloodPressureRecord, Challenge722
 from .progress import compute_progress, rolling_progress
+from .vision import VisionError, recognize
 
 Period = BloodPressureRecord.Period
 
@@ -127,6 +131,11 @@ def record_create(request):
         "form": form,
         "checklist_mode": mode,
         "checklist_items": CHECKLIST_ITEMS,
+        "vision_enabled": bool(settings.VISION_API_KEY),
+        "vision_provider": {"gemini": "Google Gemini", "claude": "Anthropic Claude"}.get(settings.VISION_PROVIDER, ""),
+        "vision_free_tier": settings.VISION_PROVIDER == "gemini",
+        # 網址加 ?demo=1 會出現「模擬藍牙血壓計」按鈕，給沒有藍牙血壓計時展示用
+        "ble_demo": request.GET.get("demo") == "1",
         "now": timezone.localtime(),
     })
 
@@ -238,3 +247,37 @@ def challenge_report(request, pk):
         "source": SOURCE_722,
         "ref_source": SOURCE_REFERENCE_VALUE,
     })
+
+
+# ------------------------------------------------------------------
+# 拍照辨識血壓：收照片 → AI 影像辨識（Gemini 或 Claude）→ 回傳三個數字（JSON），由前端填進欄位
+# ------------------------------------------------------------------
+MAX_PHOTO_MB = 8
+
+
+@login_required
+@require_POST
+def recognize_photo(request):
+    if not settings.VISION_API_KEY:
+        return JsonResponse({"ok": False, "error": "尚未設定拍照辨識功能，請手動輸入"}, status=503)
+
+    # 每個帳號每天的辨識次數上限（控制 API 費用、避免被濫用）
+    key = f"vision:{request.user.pk}:{timezone.localdate():%Y%m%d}"
+    used = cache.get(key, 0)
+    if used >= settings.VISION_DAILY_LIMIT:
+        return JsonResponse({"ok": False, "error": "今天的拍照辨識次數已用完，請手動輸入"}, status=429)
+
+    photo = request.FILES.get("photo")
+    if photo is None:
+        return JsonResponse({"ok": False, "error": "沒有收到照片"}, status=400)
+    if photo.size > MAX_PHOTO_MB * 1024 * 1024:
+        return JsonResponse({"ok": False, "error": f"照片太大了，請小於 {MAX_PHOTO_MB} MB"}, status=400)
+
+    cache.set(key, used + 1, timeout=60 * 60 * 24)
+    try:
+        values = recognize(photo.read(), settings.VISION_API_KEY, settings.VISION_MODEL,
+                           settings.VISION_PROVIDER)
+    except VisionError as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=422)
+    # 照片只在記憶體裡處理，這裡結束後就丟掉，不會存檔
+    return JsonResponse({"ok": True, **values})

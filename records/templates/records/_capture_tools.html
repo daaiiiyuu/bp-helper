@@ -1,0 +1,19 @@
+{# 「不用手打」的兩種方式：拍照辨識、藍牙讀取。n = 第幾遍（1 或 2）。需要 JavaScript，沒有 JS 時整區不顯示 #}
+<div class="capture js-only" data-capture="{{ n }}">
+  <div class="capture-row">
+    {% if vision_enabled %}
+      <label class="btn btn-outline cap-btn">
+        <input type="file" accept="image/*" capture="environment" data-photo="{{ n }}" hidden>📷 拍照辨識
+      </label>
+    {% else %}
+      <button type="button" class="btn btn-outline cap-btn" data-vision-off title="管理者尚未設定 API Key">📷 拍照辨識（未設定）</button>
+    {% endif %}
+    <button type="button" class="btn btn-outline cap-btn" data-ble="{{ n }}">🔵 藍牙讀取</button>
+    {% if ble_demo %}<button type="button" class="btn btn-outline cap-btn demo" data-ble-demo="{{ n }}">🧪 模擬藍牙血壓計</button>{% endif %}
+  </div>
+  {% if vision_enabled %}
+    <p class="cap-note">📷 照片會傳給 {{ vision_provider }} 辨識數字，網站不會保存照片{% if vision_free_tier %}；目前使用免費方案，內容可能被用於改善該服務{% endif %}。請只拍血壓計螢幕，不要拍到臉或證件。</p>
+  {% endif %}
+  <img class="cap-preview" data-cap-preview="{{ n }}" alt="剛剛拍的照片，請對照數字是否正確" hidden>
+  <p class="cap-status" data-cap-status="{{ n }}" role="status"></p>
+</div>

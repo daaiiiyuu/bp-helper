@@ -269,3 +269,174 @@ class ChecklistModeTests(TestCase):
         r = self.post()
         self.assertEqual(r.status_code, 200)
         self.assertEqual(BloodPressureRecord.objects.count(), 4)
+
+
+# ----------------------------------------------------------------------
+# 拍照辨識（用假的 API 回應測試，不需要真的 Key、也不會連網）
+# ----------------------------------------------------------------------
+import io as _io
+import json as _json
+import os as _os
+import shutil as _shutil
+import subprocess as _subprocess
+import urllib.error as _urlerror
+from pathlib import Path as _Path
+from unittest import mock as _mock
+
+from django.conf import settings as _settings
+from django.core.cache import cache as _cache
+from django.core.files.uploadedfile import SimpleUploadedFile as _Upload
+from django.test import override_settings as _override
+
+
+def _photo():
+    from PIL import Image
+    buf = _io.BytesIO()
+    Image.new("RGB", (400, 300), (200, 220, 210)).save(buf, "JPEG")
+    return _Upload("bp.jpg", buf.getvalue(), content_type="image/jpeg")
+
+
+def _fake_api(text=None, error=None):
+    """取代 urllib.request.urlopen：回傳像 Claude API 的 JSON，或丟出錯誤"""
+    def fake(req, timeout=None):
+        if error:
+            raise error
+        body = _json.loads(req.data)
+        assert body["messages"][0]["content"][0]["type"] == "image"          # 圖片放在文字前面
+        assert req.headers["X-api-key"] == "test-key"
+        payload = {"content": [{"type": "text", "text": text}]}
+        return _mock.MagicMock(__enter__=lambda s: _io.BytesIO(_json.dumps(payload).encode()),
+                               __exit__=lambda *a: False)
+    return fake
+
+
+@_override(VISION_API_KEY="test-key", VISION_PROVIDER="claude", VISION_MODEL="claude-haiku-5-5",
+           VISION_DAILY_LIMIT=3)
+class VisionTests(TestCase):
+    def setUp(self):
+        _cache.clear()
+        self.user = User.objects.create_user("amy", password="pass12345")
+        self.client.login(username="amy", password="pass12345")
+        self.url = reverse("records:recognize")
+
+    def post(self, text=None, error=None, photo=None):
+        with _mock.patch("records.vision.urllib.request.urlopen", _fake_api(text, error)):
+            return self.client.post(self.url, {"photo": photo or _photo()})
+
+    def test_reads_numbers(self):
+        r = self.post('{"found": true, "systolic": 128, "diastolic": 82, "pulse": 71, "reason": ""}')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {"ok": True, "systolic": 128, "diastolic": 82, "pulse": 71})
+        self.assertEqual(BloodPressureRecord.objects.count(), 0)  # 只回傳數字，不會自動存檔
+
+    def test_json_wrapped_in_text_still_parsed(self):
+        r = self.post('好的，結果如下：\n{"found": true, "systolic": "135", "diastolic": 88, "pulse": 66}')
+        self.assertEqual(r.json()["systolic"], 135)
+
+    def test_not_found_returns_reason(self):
+        r = self.post('{"found": false, "systolic": null, "diastolic": null, "pulse": null, "reason": "螢幕反光"}')
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("螢幕反光", r.json()["error"])
+
+    def test_implausible_values_rejected(self):
+        r = self.post('{"found": true, "systolic": 1280, "diastolic": 82, "pulse": 71}')
+        self.assertEqual(r.status_code, 422)
+        r = self.post('{"found": true, "systolic": 80, "diastolic": 120, "pulse": 71}')
+        self.assertEqual(r.status_code, 422)
+
+    def test_not_an_image(self):
+        r = self.post("{}", photo=_Upload("x.jpg", b"not an image", content_type="image/jpeg"))
+        self.assertEqual(r.status_code, 422)
+
+    def test_api_errors_are_friendly(self):
+        err = _urlerror.HTTPError("u", 401, "Unauthorized", {}, None)
+        self.assertIn("API Key 無效", self.post(error=err).json()["error"])
+        self.assertIn("連不到", self.post(error=_urlerror.URLError("down")).json()["error"])
+
+    def test_daily_limit(self):
+        ok = '{"found": true, "systolic": 120, "diastolic": 80, "pulse": 70}'
+        for _ in range(3):
+            self.assertEqual(self.post(ok).status_code, 200)
+        r = self.post(ok)
+        self.assertEqual(r.status_code, 429)
+
+    def test_requires_login_and_post(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.post(self.url, {"photo": _photo()}).status_code, 302)
+
+    @_override(VISION_API_KEY="")
+    def test_disabled_without_key(self):
+        r = self.client.post(self.url, {"photo": _photo()})
+        self.assertEqual(r.status_code, 503)
+        page = self.client.get(reverse("records:create"))
+        self.assertContains(page, "拍照辨識（未設定）")
+
+    def test_form_shows_capture_tools(self):
+        page = self.client.get(reverse("records:create"))
+        self.assertContains(page, 'capture="environment"')
+        self.assertContains(page, "藍牙讀取")
+        self.assertNotContains(page, "模擬藍牙血壓計")
+        self.assertContains(self.client.get(reverse("records:create") + "?demo=1"), "模擬藍牙血壓計")
+
+
+def _fake_gemini(text):
+    """取代 urlopen：回傳 Gemini generateContent 格式的回應"""
+    def fake(req, timeout=None):
+        body = _json.loads(req.data)
+        parts = body["contents"][0]["parts"]
+        assert "inline_data" in parts[0] and parts[0]["inline_data"]["mime_type"] == "image/jpeg"
+        assert req.headers["X-goog-api-key"] == "gem-key"
+        assert "gemini-3.5-flash:generateContent" in req.full_url
+        payload = {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+        return _mock.MagicMock(__enter__=lambda s: _io.BytesIO(_json.dumps(payload).encode()),
+                               __exit__=lambda *a: False)
+    return fake
+
+
+@_override(VISION_API_KEY="gem-key", VISION_PROVIDER="gemini", VISION_MODEL="gemini-3.5-flash",
+           VISION_DAILY_LIMIT=30)
+class GeminiVisionTests(TestCase):
+    def setUp(self):
+        _cache.clear()
+        User.objects.create_user("amy", password="pass12345")
+        self.client.login(username="amy", password="pass12345")
+
+    def test_gemini_reads_numbers(self):
+        text = '{"found": true, "systolic": 142, "diastolic": 91, "pulse": 77, "reason": ""}'
+        with _mock.patch("records.vision.urllib.request.urlopen", _fake_gemini(text)):
+            r = self.client.post(reverse("records:recognize"), {"photo": _photo()})
+        self.assertEqual(r.json(), {"ok": True, "systolic": 142, "diastolic": 91, "pulse": 77})
+
+    def test_free_tier_privacy_notice(self):
+        page = self.client.get(reverse("records:create"))
+        self.assertContains(page, "Google Gemini")
+        self.assertContains(page, "免費方案")
+        self.assertContains(page, "不要拍到臉或證件")
+
+
+class SecretsAndJsTests(TestCase):
+    def test_no_api_key_in_source(self):
+        """程式碼裡不能寫死 API Key（.env 不算，它不會進 GitHub）"""
+        root = _Path(_settings.BASE_DIR)
+        skip_dirs = {".git", ".venv", "media", "staticfiles", "__pycache__", "node_modules"}
+        for path in root.rglob("*"):
+            if path.is_dir() or path.name == ".env" or skip_dirs & set(path.relative_to(root).parts):
+                continue
+            if path.suffix not in {".py", ".html", ".js", ".md", ".txt", ".yml", ".example", ".css"}:
+                continue
+            # 字串拆開寫，避免這個測試檔自己被掃到
+            self.assertNotIn("sk-" + "ant-", path.read_text(encoding="utf-8", errors="ignore"), str(path))
+
+    def test_env_is_gitignored(self):
+        lines = (_Path(_settings.BASE_DIR) / ".gitignore").read_text().split()
+        self.assertIn(".env", lines)
+
+    def test_bluetooth_parser_js(self):
+        """藍牙解析器的 JavaScript 測試（電腦沒有 Node.js 就略過）"""
+        node = _shutil.which("node")
+        if not node:
+            self.skipTest("沒有安裝 Node.js")
+        script = _Path(_settings.BASE_DIR) / "records" / "js_tests" / "ble_bp.test.js"
+        out = _subprocess.run([node, str(script)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)

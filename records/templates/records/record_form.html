@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}量血壓{% endblock %}
 {% block content %}
 {% comment %}
@@ -50,7 +51,8 @@
   {# ---------------- ② 第 1 遍 ---------------- #}
   <section class="wstep card" data-step="2">
     <h1 class="wtitle">量第 1 遍</h1>
-    <p class="muted">按下血壓計開始鍵，量完後照著螢幕上的數字填入。</p>
+    <p class="muted">按下血壓計開始鍵，量完後照著螢幕上的數字填入，或用下面的按鈕自動帶入。</p>
+    {% include "records/_capture_tools.html" with n="1" %}
     <div class="reading-layout">
       {% include "records/_monitor.html" with n="1" %}
       <div class="reading-inputs">
@@ -68,6 +70,7 @@
   <section class="wstep card" data-step="3">
     <h1 class="wtitle">再量第 2 遍</h1>
     <p class="muted">722 原則：每次量 2 遍取平均。保持坐好，再按一次開始鍵。</p>
+    {% include "records/_capture_tools.html" with n="2" %}
     <div class="reading-layout">
       {% include "records/_monitor.html" with n="2" %}
       <div class="reading-inputs">
@@ -122,6 +125,7 @@
   </section>
 </form>
 
+<script src="{% static 'js/ble_bp.js' %}?v={{ static_v }}"></script>
 <script>
 (function () {
   const form = document.getElementById("rec-form");
@@ -241,6 +245,95 @@
   backfill.addEventListener("change", () => { sync(); if (backfill.checked) { dt.focus(); setPeriod(new Date(dt.value)); } else tick(); });
   dt.max = (() => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; })();
   sync(); tick(); setInterval(tick, 15000);
+
+  /* ---------- 不用手打：拍照辨識、藍牙讀取 ---------- */
+  const keys = ["systolic", "diastolic", "pulse"];
+  function fillReading(n, values, source) {
+    keys.forEach(k => {
+      const el = form.elements[`${k}_${n}`];
+      el.value = values[k] ?? "";
+      syncMonitor(el.name);
+      el.closest(".num-field").classList.add("needs-check");  // 標黃色：請對照確認
+    });
+    setStatus(n, `✓ 已用${source}帶入數字，請對照血壓計確認，有錯可以直接修改`, "ok");
+  }
+  function setStatus(n, text, kind) {
+    const el = form.querySelector(`[data-cap-status="${n}"]`);
+    el.textContent = text;
+    el.className = "cap-status" + (kind ? " " + kind : "");
+  }
+  // 使用者自己改過數字，就把「請確認」的黃色標示拿掉
+  form.querySelectorAll(".reading-inputs input").forEach(inp =>
+    inp.addEventListener("input", () => inp.closest(".num-field").classList.remove("needs-check")));
+
+  /* 拍照前先在手機上縮小成 JPEG：上傳比較快，也順便去掉照片裡的 GPS 等資訊 */
+  function shrink(file, maxSide = 1600) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(b => (b ? resolve(b) : reject(new Error("壓縮失敗"))), "image/jpeg", 0.85);
+      };
+      img.onerror = () => reject(new Error("讀不到照片"));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  form.querySelectorAll("[data-photo]").forEach(input => input.addEventListener("change", async () => {
+    const n = input.dataset.photo, file = input.files[0];
+    if (!file) return;
+    const preview = form.querySelector(`[data-cap-preview="${n}"]`);
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+    setStatus(n, "辨識中，請稍候…", "busy");
+    try {
+      const body = new FormData();
+      body.append("photo", await shrink(file).catch(() => file), "photo.jpg");
+      const resp = await fetch("{% url 'records:recognize' %}", {
+        method: "POST", body,
+        headers: { "X-CSRFToken": form.querySelector("[name=csrfmiddlewaretoken]").value },
+      });
+      const data = await resp.json().catch(() => ({ ok: false, error: "辨識服務沒有回應，請手動輸入" }));
+      if (data.ok) fillReading(n, data, "拍照辨識");
+      else setStatus(n, data.error, "err");
+    } catch (e) {
+      setStatus(n, "連不到網站，請檢查網路，或手動輸入", "err");
+    }
+    input.value = "";  // 同一張照片可以再選一次
+  }));
+  form.querySelectorAll("[data-vision-off]").forEach(b => b.addEventListener("click", () =>
+    setStatus(b.closest("[data-capture]").dataset.capture, "管理者尚未設定拍照辨識（缺少 API Key），請手動輸入", "err")));
+
+  /* 藍牙：只有 Android／電腦版 Chrome、Edge 支援，而且網址要是 https 或 localhost */
+  form.querySelectorAll("[data-ble]").forEach(btn => btn.addEventListener("click", async () => {
+    const n = btn.dataset.ble;
+    if (!window.BleBP || !BleBP.supported()) {
+      setStatus(n, "這個瀏覽器不支援藍牙讀取（iPhone 不支援；請用 Android 或電腦版的 Chrome），請用拍照或手動輸入", "err");
+      return;
+    }
+    if (!window.isSecureContext) {
+      setStatus(n, "藍牙讀取需要 https 網址，請用公開網址開啟，或手動輸入", "err");
+      return;
+    }
+    try {
+      setStatus(n, "請在跳出的視窗選擇你的血壓計…", "busy");
+      const r = await BleBP.readFromDevice(msg => setStatus(n, msg, "busy"));
+      fillReading(n, r, "藍牙");
+    } catch (e) {
+      const msg = e && e.name === "NotFoundError" ? "沒有選擇血壓計" : (e && e.message) || "藍牙讀取失敗";
+      setStatus(n, `${msg}。只有支援標準藍牙血壓協定的血壓計才讀得到，也可以用拍照或手動輸入`, "err");
+    }
+  }));
+  // 示範模式（網址加 ?demo=1）：用標準格式的假封包，走跟真的藍牙一樣的解析流程
+  form.querySelectorAll("[data-ble-demo]").forEach(btn => btn.addEventListener("click", () => {
+    const n = btn.dataset.bleDemo;
+    setStatus(n, "【示範】模擬血壓計量測中…", "busy");
+    const sample = n === "1" ? [128, 82, 72] : [124, 80, 70];
+    setTimeout(() => fillReading(n, BleBP.parseBloodPressureMeasurement(BleBP.demoPacket(...sample)), "【示範】模擬藍牙"), 1200);
+  }));
 
   /* ---------- 伺服器回傳錯誤時，直接打開有錯的那一步 ---------- */
   let start = 1;
