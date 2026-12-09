@@ -23,7 +23,8 @@ PHRASES = {
     "timer_done": "時間到，可以開始量血壓了",
     "sample": "您好，這是居家量血壓小幫手的朗讀聲音。",
 }
-LETTERS = ["A", "B", "C", "D"]
+# 選項編號：用數字 1、2、3，不用 A、B、C（長輩不一定熟悉英文字母）
+NUMBERS = ["1", "2", "3", "4"]
 
 
 def normalize(text):
@@ -59,7 +60,7 @@ def all_texts():
     from .content import CHECKLIST_ITEMS, TOPICS
     from .models import Question
 
-    texts = list(PHRASES.values()) + LETTERS
+    texts = list(PHRASES.values()) + NUMBERS
     for topic in TOPICS:
         for step in topic["steps"]:
             texts += [step["title"], step["body"]]

@@ -138,7 +138,8 @@ def topic_step(request, slug, step=1):
 # ------------------------------------------------------------------
 # 每次測驗從題庫隨機抽幾題
 QUIZ_PER_ROUND = 5
-LETTERS = "ABCDEFGH"
+# 選項編號用數字（長輩不一定熟悉英文字母 A／B／C）
+NUMBERS = "12345678"
 
 
 def quiz_start(request):
@@ -177,13 +178,13 @@ def _current_round(request):
 
 def _display_choices(question, choice_order):
     """
-    依這次測驗打亂後的順序排列選項，並依「畫面上的位置」重新標 A／B／C。
+    依這次測驗打亂後的順序排列選項，並依「畫面上的位置」重新編號 1／2／3。
     （資料庫裡的 label 只是原始順序，畫面上不用它。）
     """
     by_id = {c.pk: c for c in question.choices.all()}
     ordered = [by_id[cid] for cid in choice_order if cid in by_id]
     ordered += [c for c in by_id.values() if c.pk not in choice_order]  # 後台新增的選項放最後
-    return [{"pk": c.pk, "letter": LETTERS[i], "text": c.text, "is_correct": c.is_correct}
+    return [{"pk": c.pk, "no": NUMBERS[i], "text": c.text, "is_correct": c.is_correct}
             for i, c in enumerate(ordered)]
 
 
@@ -211,11 +212,11 @@ def quiz_question(request, n):
     topic = review_topic(question.topic_slug)
     correct = next((c for c in choices if c["is_correct"]), None)
     # AI 預錄語音：題目 →「A」→ 選項 →「B」→ 選項…（依這次打亂後的順序接起來）
-    question_audio = playlist([question.text] + [t for c in choices for t in (c["letter"], c["text"])])
+    question_audio = playlist([question.text] + [t for c in choices for t in (c["no"], c["text"])])
     if answer and answer["correct"]:
         feedback_texts = [PHRASES["correct"], question.explanation]
     elif answer and correct:
-        feedback_texts = [PHRASES["wrong_intro"], correct["letter"], correct["text"], question.explanation]
+        feedback_texts = [PHRASES["wrong_intro"], correct["no"], correct["text"], question.explanation]
     else:
         feedback_texts = []
     return render(request, "education/quiz_question.html", {
@@ -224,10 +225,10 @@ def quiz_question(request, n):
         "feedback_audio": playlist(feedback_texts),
         "question": question,
         "choices": choices,
-        "choices_speech": "".join(f"{c['letter']}，{c['text']}。" for c in choices),
+        "choices_speech": "".join(f"{c['no']}，{c['text']}。" for c in choices),
         # 朗讀用：題目（結尾已有標點就不再加句號）＋選項
         "question_speech": question.text + ("" if question.text.endswith(("？", "?", "。", "！")) else "。")
-                           + "".join(f"{c['letter']}，{c['text']}。" for c in choices),
+                           + "".join(f"{c['no']}，{c['text']}。" for c in choices),
         "position": n,
         "total": total,
         "progress": round(n / total * 100),

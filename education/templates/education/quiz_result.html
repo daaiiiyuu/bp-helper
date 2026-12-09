@@ -25,7 +25,7 @@
     <span class="ic" style="color: {% if r.correct %}var(--ok){% else %}var(--warn){% endif %}">{% if r.correct %}✓{% elif r.answered %}✗{% else %}－{% endif %}</span>
     <div>
       <b>Q{{ forloop.counter }}. {{ r.question.text }}</b><br>
-      <small class="muted">正確答案：{{ r.correct_choice.letter }}. {{ r.correct_choice.text }}{% if r.answered and not r.correct %}　｜你選了 {{ r.picked.letter }}. {{ r.picked.text }}{% endif %}{% if not r.answered %}　｜未作答{% endif %}</small>
+      <small class="muted">正確答案：第 {{ r.correct_choice.no }} 個「{{ r.correct_choice.text }}」{% if r.answered and not r.correct %}　｜你選了第 {{ r.picked.no }} 個「{{ r.picked.text }}」{% endif %}{% if not r.answered %}　｜未作答{% endif %}</small>
       {% if r.question.source_title %}<br><small class="muted">資料來源：{% if r.question.source_url %}<a href="{{ r.question.source_url }}" target="_blank" rel="noopener">{{ r.question.source_title }}</a>{% else %}{{ r.question.source_title }}{% endif %}</small>{% endif %}
       {% if not r.correct and r.topic %}<br><a href="{% url 'education:topic' r.topic.slug %}">複習「{{ r.topic.title }}」›</a>{% endif %}
     </div>

@@ -65,8 +65,8 @@ class QuestionAdmin(admin.ModelAdmin):
         }),
         ("題目圖片（選填）", {
             "fields": ("image", "image_preview", "image_alt"),
-            "description": "上傳後，圖片會顯示在題目下方。出題時選項順序會打亂，畫面上的 A／B／C 依位置重新標示，"
-                           "所以解說裡不要寫「答案是 B」這種字。",
+            "description": "上傳後，圖片會顯示在題目下方。出題時選項順序會打亂，畫面上的選項編號 1／2／3 依位置重新編，"
+                           "所以解說裡不要寫「答案是第 2 個」這種字。",
         }),
     )
 

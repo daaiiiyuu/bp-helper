@@ -85,8 +85,8 @@ class QuizTests(TestCase):
 
         # 畫面上「正確答案是 X」的字母要對應到它實際排在第幾個
         q2_order = round_[1]["choices"]
-        letter = "ABC"[q2_order.index(q2.correct_choice.pk)]
-        self.assertContains(r, f"正確答案是 {letter}. {q2.correct_choice.text}")
+        no = "123"[q2_order.index(q2.correct_choice.pk)]
+        self.assertContains(r, f"正確答案是第 {no} 個：{q2.correct_choice.text}")
 
         r = self.client.get(reverse("education:quiz_result"))
         self.assertEqual(r.status_code, 200)
@@ -344,9 +344,9 @@ class AccessibilityAndPwaTests(TestCase):
         self.client.get(reverse("education:quiz_start"))
         r = self.client.get(reverse("education:quiz_question", args=[1]))
         self.assertContains(r, "朗讀題目和選項")
-        # 朗讀文字包含畫面上的 A／B／C 與選項內容
+        # 朗讀文字包含畫面上的選項編號 1／2／3 與選項內容
         for c in r.context["choices"]:
-            self.assertIn(f"{c['letter']}，{c['text']}。", r.context["choices_speech"])
+            self.assertIn(f"{c['no']}，{c['text']}。", r.context["choices_speech"])
 
     def test_rest_timer_on_checklist_and_record_form(self):
         r = self.client.get(reverse("education:checklist"))
@@ -557,7 +557,7 @@ class SpeechTests(TestCase):
 
     def test_pages_use_clips_in_displayed_order(self):
         from .content import TOPIC_BY_SLUG
-        from .speech import LETTERS, clip_path, clip_url
+        from .speech import NUMBERS, clip_path, clip_url
         step = TOPIC_BY_SLUG["posture"]["steps"][0]
         for t in (step["title"], step["body"]):
             clip_path(t).write_bytes(b"x")
@@ -570,7 +570,7 @@ class SpeechTests(TestCase):
         by_id = {c.pk: c for c in q.choices.all()}
         texts = [q.text]
         for i, cid in enumerate(item["choices"]):
-            texts += [LETTERS[i], by_id[cid].text]
+            texts += [NUMBERS[i], by_id[cid].text]
         for t in texts:
             clip_path(t).write_bytes(b"x")
         r = self.client.get(reverse("education:quiz_question", args=[1]))
@@ -745,3 +745,21 @@ class QuizSourceTests(TestCase):
         self.assertContains(r, q.source_title)
         if q.source_url:
             self.assertContains(r, f'href="{q.source_url}"')
+
+
+class HomeScreenNameTests(TestCase):
+    def test_home_screen_name_is_bp_helper(self):
+        """加到主畫面時圖示下面的名字：Android 看 manifest，iPhone 看 apple-mobile-web-app-title"""
+        manifest = self.client.get(reverse("manifest")).json()
+        self.assertEqual(manifest["short_name"], "血壓小幫手")
+        self.assertContains(self.client.get("/"), '<meta name="apple-mobile-web-app-title" content="血壓小幫手">')
+
+
+class OptionNumberTests(TestCase):
+    def test_options_are_numbered_not_lettered(self):
+        """選項用 1／2／3 編號（長輩不一定熟悉英文字母）"""
+        self.client.get(reverse("education:quiz_start"))
+        r = self.client.get(reverse("education:quiz_question", args=[1]))
+        self.assertEqual([c["no"] for c in r.context["choices"]], ["1", "2", "3"])
+        self.assertContains(r, '<span class="lbl">1</span>')
+        self.assertNotContains(r, '<span class="lbl">A</span>')
