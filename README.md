@@ -267,6 +267,18 @@ python manage.py generate_speech --engine macos            # Mac 內建語音（
 
 ---
 
+### 上傳圖片自動縮小
+
+後台上傳的衛教圖片、題目圖片，存檔時會自動：依 EXIF 轉正 → 長邊縮到 1200 像素 → 存成 WebP → 去掉 EXIF（含拍攝地點 GPS）→ 檔名加內容雜湊。
+圖片網址會隨內容改變，所以手機可以快取 30 天。這個功能做出來之前就上傳的圖，執行一次：
+
+```bash
+python manage.py shrink_images --dry-run   # 先看會處理哪些、目前多大
+python manage.py shrink_images             # 縮小並換掉原檔
+```
+
+---
+
 ## 五之一、上線安全設定
 
 `config/settings.py` 用環境變數區分「本機開發」和「上線」：

@@ -10,7 +10,7 @@
     {% include "_speak.html" with text=question_speech audio=question_audio label="朗讀題目和選項" %}
   {% endif %}
   {% if question.image %}
-    <img class="q-image" src="{{ question.image.url }}" alt="{{ question.image_alt|default:question.text }}">
+    <img class="q-image" src="{{ question.image.url }}" alt="{{ question.image_alt|default:question.text }}" decoding="async" loading="lazy">
   {% endif %}
 
   <form method="post" class="choices">

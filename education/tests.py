@@ -763,3 +763,74 @@ class OptionNumberTests(TestCase):
         self.assertEqual([c["no"] for c in r.context["choices"]], ["1", "2", "3"])
         self.assertContains(r, '<span class="lbl">1</span>')
         self.assertNotContains(r, '<span class="lbl">A</span>')
+
+
+# ---- 上傳圖片自動縮小（education/images.py） ----
+def big_photo_file(name="photo.jpg", size=(4000, 3000)):
+    """模擬手機拍的大照片，含 EXIF（拍攝地點欄位用 GPSInfo 標記）"""
+    from PIL import Image
+    img = Image.new("RGB", size, (200, 120, 80))
+    exif = img.getexif()
+    exif[0x0110] = "Test Phone"          # 相機型號
+    exif[0x8825] = {1: "N", 2: (25.0, 2.0, 30.0)}   # GPS
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=95, exif=exif)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
+
+
+@override_settings(MEDIA_ROOT=TMP_MEDIA)
+class ImageShrinkTests(TestCase):
+    def test_uploaded_photo_is_resized_to_webp_without_exif(self):
+        from PIL import Image
+        from .models import StepImage
+        original = big_photo_file()
+        img = StepImage.objects.create(topic_slug="posture", step=2, image=original)
+        self.assertTrue(img.image.name.endswith(".webp"))
+        with Image.open(img.image.path) as im:
+            self.assertEqual(max(im.size), 1200)
+            self.assertEqual(im.size, (1200, 900))          # 比例不變
+            self.assertEqual(len(im.getexif()), 0)          # EXIF（含 GPS）去掉了
+        self.assertLess(img.image.size, original.size / 5)
+
+    def test_small_image_is_not_enlarged(self):
+        from PIL import Image
+        q = Question.objects.order_by("order").first()
+        q.image = png_file()
+        q.save()
+        with Image.open(q.image.path) as im:
+            self.assertEqual(im.size, (20, 10))
+
+    def test_resaving_does_not_reprocess(self):
+        from .models import StepImage
+        img = StepImage.objects.create(topic_slug="722", step=2, image=big_photo_file())
+        name = img.image.name
+        img.alt = "改說明"
+        img.save()
+        self.assertEqual(img.image.name, name)
+
+    def test_media_is_cacheable(self):
+        from .models import StepImage
+        img = StepImage.objects.create(topic_slug="steps", step=2, image=png_file())
+        r = self.client.get(img.image.url)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("max-age=2592000", r["Cache-Control"])
+
+    def test_shrink_images_command_handles_old_uploads(self):
+        from django.core.files.base import ContentFile
+        from .models import StepImage
+        # 模擬「這個功能做出來之前」就上傳的大圖：直接寫入，不經過縮圖
+        raw = big_photo_file("old.jpg").read()
+        img = StepImage(topic_slug="record", step=1)
+        img.image.save("old.jpg", ContentFile(raw), save=False)
+        StepImage.objects.bulk_create([img])
+        old = StepImage.objects.get(topic_slug="record")
+        old_path = old.image.path
+        out = _StringIO()
+        _call("shrink_images", stdout=out)
+        new = StepImage.objects.get(pk=old.pk)
+        self.assertTrue(new.image.name.endswith(".webp"))
+        self.assertFalse(_Path(old_path).exists())          # 原本的大檔刪掉了
+        self.assertIn("完成 1 張", out.getvalue())
+        out = _StringIO()
+        _call("shrink_images", stdout=out)                  # 再跑一次不會重複處理
+        self.assertIn("已經是縮好的", out.getvalue())

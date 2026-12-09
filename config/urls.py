@@ -26,7 +26,10 @@ urlpatterns = [
 # 後台上傳的圖片：開發模式與 demo.sh 由 Django 直接提供；正式上線時改由主機設定（見 README）
 # （django.conf.urls.static 在 DEBUG=0 時什麼都不做，所以這裡直接掛 serve；serve 會擋掉 ../ 之類的路徑）
 def media(request, path):
-    return serve(request, path, document_root=settings.MEDIA_ROOT)
+    response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    # 上傳的圖片檔名含內容雜湊（education/images.py），圖換了網址就會變 → 可以讓手機快取 30 天，第二次打開不用再下載
+    response["Cache-Control"] = "public, max-age=2592000, immutable"
+    return response
 
 
 if settings.SERVE_MEDIA:

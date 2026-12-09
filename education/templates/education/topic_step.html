@@ -11,7 +11,7 @@
 
   <div class="step-illus{% if uploaded %} has-photo{% endif %}">
     {% if uploaded %}
-      <img src="{{ uploaded.image.url }}" alt="{{ uploaded.alt|default:item.title }}">
+      <img src="{{ uploaded.image.url }}" alt="{{ uploaded.alt|default:item.title }}" decoding="async">
     {% else %}
       {% include "education/illus/"|add:item.illus|add:".html" %}
     {% endif %}

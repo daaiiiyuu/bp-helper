@@ -14,6 +14,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
+from .images import shrink_field
+
 # ---- 上傳圖片的限制 ----
 MAX_IMAGE_MB = 5
 IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"]  # 不收 SVG：SVG 裡可以藏 JavaScript
@@ -25,7 +27,7 @@ def validate_image_size(file):
 
 
 IMAGE_VALIDATORS = [FileExtensionValidator(IMAGE_EXTENSIONS), validate_image_size]
-IMAGE_HELP = f"JPG／PNG／WebP／GIF，最大 {MAX_IMAGE_MB} MB"
+IMAGE_HELP = f"JPG／PNG／WebP／GIF，最大 {MAX_IMAGE_MB} MB；上傳後會自動縮成手機適合的大小（長邊 1200 像素），並去掉照片裡的拍攝地點"
 
 
 class Question(models.Model):
@@ -56,6 +58,10 @@ class Question(models.Model):
 
     def __str__(self):
         return f"Q{self.order}. {self.text}"
+
+    def save(self, *args, **kwargs):
+        shrink_field(self)   # 新上傳的圖先縮小（見 education/images.py）
+        super().save(*args, **kwargs)
 
     @property
     def correct_choice(self):
@@ -105,6 +111,10 @@ class StepImage(models.Model):
         if topic is None or not 1 <= self.step <= len(topic["steps"]):
             return f"{self.topic_slug} 第 {self.step} 頁（找不到這一頁）"
         return f"{topic['title']}｜第 {self.step} 頁：{topic['steps'][self.step - 1]['title']}"
+
+    def save(self, *args, **kwargs):
+        shrink_field(self)   # 新上傳的圖先縮小（見 education/images.py）
+        super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         # 刪除紀錄時一併刪掉硬碟上的圖檔，避免 media/ 越堆越多
