@@ -4,6 +4,7 @@ records app 的 View：血壓紀錄新增、查詢（依日期篩選）、趨勢
 所有 View 都加 @login_required，而且查詢一律 filter(user=request.user)，
 確保每個人只看得到、改得到自己的紀錄。
 """
+import json
 import csv
 from datetime import time, timedelta
 
@@ -20,6 +21,8 @@ from django.utils import timezone
 from django.urls import reverse
 
 from education.content import CHECKLIST_ITEMS, SOURCE_722, SOURCE_REFERENCE_VALUE
+
+from .alerts import ALERT_SOURCES, assess, thresholds as alert_thresholds
 from education.views import checklist_recently_done
 
 from .calendar import build_ics
@@ -86,8 +89,26 @@ def record_list(request):
         "total": page.paginator.count,
         "chart": build_trend_chart(qs),
         "ref_source": SOURCE_REFERENCE_VALUE,
+        "alert": _pop_alert(request),
+        "alert_sources": ALERT_SOURCES,
         **_challenge_panel(request.user),
     })
+
+
+def _remember_alert(request, record):
+    """剛存的這筆如果非常高或偏低，記在 session，紀錄頁最上方顯示一次警語"""
+    if assess(record.systolic, record.diastolic):
+        request.session["bp_alert"] = record.pk
+
+
+def _pop_alert(request):
+    pk = request.session.pop("bp_alert", None)
+    if pk is None:
+        return None
+    record = BloodPressureRecord.objects.filter(pk=pk, user=request.user).first()
+    if record is None or record.alert_level is None:
+        return None
+    return {"level": record.alert_level, "bp": f"{record.systolic}/{record.diastolic}"}
 
 
 def _challenge_panel(user):
@@ -121,6 +142,7 @@ def record_create(request):
                 if p["done"] == p["total"]:
                     msg += "，全部完成！可以列印就醫報告了"
             messages.success(request, msg)
+            _remember_alert(request, record)
             return redirect("records:list")
     else:
         now = timezone.localtime()
@@ -133,6 +155,8 @@ def record_create(request):
         "checklist_mode": mode,
         "checklist_items": CHECKLIST_ITEMS,
         "checklist_audio": playlist([label for _, label in CHECKLIST_ITEMS]),
+        "alert_sources": ALERT_SOURCES,
+        "alert_thresholds_json": json.dumps(alert_thresholds()),
         "vision_enabled": bool(settings.VISION_API_KEY),
         "vision_provider": {"gemini": "Google Gemini", "claude": "Anthropic Claude"}.get(settings.VISION_PROVIDER, ""),
         "vision_free_tier": settings.VISION_PROVIDER == "gemini",
@@ -147,8 +171,9 @@ def record_edit(request, pk):
     record = get_object_or_404(BloodPressureRecord, pk=pk, user=request.user)
     form = RecordEditForm(request.POST or None, instance=record)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        record = form.save()
         messages.success(request, "紀錄已更新")
+        _remember_alert(request, record)
         return redirect("records:list")
     return render(request, "records/record_edit.html", {"form": form, "record": record})
 

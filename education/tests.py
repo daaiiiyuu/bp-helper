@@ -659,3 +659,89 @@ print("OK")
 def settings_base():
     from django.conf import settings
     return _Path(settings.BASE_DIR)
+
+
+# ---- v15 介面：圖示、配色、文案 ----
+import re as _re
+
+
+class InterfaceStyleTests(TestCase):
+    EMOJI = _re.compile("[\U0001F300-\U0001FAFF☀-➿⬆⭐]")
+
+    def test_templates_use_icons_not_emoji(self):
+        """畫面上的圖示統一用 {% icon %}，不再用各平台長得不一樣的 emoji"""
+        base = settings_base()
+        found = []
+        for path in base.glob("**/templates/**/*.html"):
+            if ".venv" in path.parts:
+                continue
+            for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if self.EMOJI.search(line.replace("✓", "").replace("✗", "")):
+                    found.append(f"{path.relative_to(base)}:{i}")
+        self.assertEqual(found, [], "這些地方還有 emoji")
+
+    def test_unknown_icon_name_fails_loudly(self):
+        from django.template import Template, TemplateSyntaxError, Context
+        with self.assertRaises(TemplateSyntaxError):
+            Template('{% load ui %}{% icon "no-such-icon" %}').render(Context())
+
+    def test_colours_meet_wcag_aa(self):
+        """按鈕是白字放在 --primary 上：對比要 ≥ 4.5（WCAG 2.1 AA，一般文字）"""
+        css = (settings_base() / "static/css/site.css").read_text(encoding="utf-8")
+
+        def var(name):
+            return _re.search(rf"--{name}:\s*(#[0-9a-fA-F]{{6}})", css).group(1)
+
+        def lum(hexc):
+            vals = [int(hexc[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            vals = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in vals]
+            return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
+
+        def contrast(a, b):
+            la, lb = sorted((lum(a), lum(b)), reverse=True)
+            return (la + 0.05) / (lb + 0.05)
+
+        self.assertGreaterEqual(contrast(var("primary"), "#ffffff"), 4.5)   # 按鈕白字、頂部列白字
+        self.assertGreaterEqual(contrast(var("primary"), var("bg")), 4.5)   # 連結文字
+        self.assertGreaterEqual(contrast(var("ink"), var("bg")), 4.5)       # 標題
+
+    def test_settings_page_title_is_plain_text(self):
+        user = User.objects.create_user("t", password="pw-12345678")
+        self.client.force_login(user)
+        html = self.client.get(reverse("accounts:settings")).content.decode()
+        title = _re.search(r"<title>(.*?)</title>", html, _re.S).group(1)
+        self.assertNotIn("<script", title)
+        self.assertNotIn("AI", html.split("<main")[1].split("</main>")[0])   # 畫面上不出現系統用語
+
+    def test_team_names_only_on_home(self):
+        self.assertContains(self.client.get(reverse("education:home")), "陳戎慈")
+        self.assertNotContains(self.client.get(reverse("education:topics")), "陳戎慈")
+
+
+# ---- 題庫出處（組員整理的 6 類 × 5 題） ----
+class QuizSourceTests(TestCase):
+    def test_every_seeded_question_has_category_and_source(self):
+        qs = Question.objects.all()
+        self.assertEqual(qs.count(), 30)
+        self.assertEqual(sorted(set(qs.values_list("category", flat=True))),
+                         sorted(["量測前", "量測姿勢", "量測習慣", "紀錄與判讀", "迷思與照護", "生活習慣"]))
+        for cat in set(qs.values_list("category", flat=True)):
+            self.assertEqual(qs.filter(category=cat).count(), 5, cat)
+        for q in qs:
+            self.assertTrue(q.source_title, f"Q{q.order} 沒有來源")
+            self.assertTrue(q.source_url or q.source_note, f"Q{q.order} 沒有網址也沒有說明")
+
+    def test_design_suggestions_are_labelled(self):
+        for order in (15, 24, 30):
+            self.assertIn("設計建議", Question.objects.get(order=order).source_note)
+
+    def test_source_shown_after_answering(self):
+        self.client.get(reverse("education:quiz_start"))
+        r = self.client.get(reverse("education:quiz_question", args=[1]))
+        self.assertContains(r, "不是診斷工具")
+        choice = r.context["choices"][0]
+        r = self.client.post(reverse("education:quiz_question", args=[1]), {"choice": choice["pk"]}, follow=True)
+        q = r.context["question"]
+        self.assertContains(r, q.source_title)
+        if q.source_url:
+            self.assertContains(r, f'href="{q.source_url}"')

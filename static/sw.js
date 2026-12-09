@@ -6,7 +6,7 @@
  *   - 網頁本身（含血壓紀錄、帳號資料）一律直接向伺服器要，不存在手機快取裡
  *   - 沒網路時，網頁請求改顯示離線頁
  */
-const CACHE = "bp-helper-v1";
+const CACHE = "bp-helper-v3";   // 改了圖示或配色就加 1，手機會丟掉舊的快取
 const OFFLINE_URL = "/offline/";
 
 self.addEventListener("install", event => {

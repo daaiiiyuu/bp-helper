@@ -1,8 +1,12 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}我的紀錄{% endblock %}
 {% block content %}
 {# ⑥ 歷史紀錄：最常用的放上面 → 722 進度、依日期分組的紀錄、趨勢圖；篩選與匯出平常收起來 #}
 <h1>我的血壓紀錄</h1>
+
+{# 剛存的那一筆非常高或偏低：最上方顯示警語（只顯示一次，見 records/alerts.py） #}
+{% if alert %}{% include "records/_bp_alert.html" with level=alert.level bp=alert.bp %}{% endif %}
 
 {# 722 面板：進行中 / 剛完成 / 尚未開始（顯示最近 7 天） #}
 <section class="card">
@@ -15,16 +19,16 @@
     <div class="progress"><span style="width: {{ progress.percent }}%"></span></div>
     {% include "records/_progress_grid.html" %}
     <div class="btn-row" style="margin-top:12px">
-      <a class="btn btn-outline btn-sm" href="{% url 'records:challenge_ics' challenge.pk %}">📅 加入行事曆</a>
-      <a class="btn btn-outline btn-sm" href="{% url 'records:challenge_report' challenge.pk %}">🖨️ 目前報告</a>
+      <a class="btn btn-outline btn-sm" href="{% url 'records:challenge_ics' challenge.pk %}">{% icon "calendar" %} 加入行事曆</a>
+      <a class="btn btn-outline btn-sm" href="{% url 'records:challenge_report' challenge.pk %}">{% icon "printer" %} 目前報告</a>
     </div>
   {% elif panel == "finished" %}
-    <h2>🎉 722 週完成了</h2>
+    <h2>{% icon "check-circle" css="ic-ok" %} 722 週完成了</h2>
     <p class="muted" style="margin:0">{{ challenge.start_date|date:"m/d" }}–{{ challenge.end_date|date:"m/d" }}，完成 <b style="color:var(--primary)">{{ progress.done }}</b> / {{ progress.total }} 次</p>
     {% include "records/_progress_grid.html" %}
     {% include "records/_averages.html" %}
     <div class="btn-row" style="margin-top:12px">
-      <a class="btn btn-sm" href="{% url 'records:challenge_report' challenge.pk %}">🖨️ 列印就醫報告</a>
+      <a class="btn btn-sm" href="{% url 'records:challenge_report' challenge.pk %}">{% icon "printer" %} 列印就醫報告</a>
       <a class="btn btn-outline btn-sm" href="{% url 'records:challenge_start' %}">開始新的 722 週</a>
     </div>
   {% else %}
@@ -46,9 +50,10 @@
   {% for r in page %}
     {% ifchanged r.measured_at|date:"Y-m-d" %}<h3 class="day-head">{{ r.measured_at|date:"n/j" }}<small>{{ r.measured_at|date:"l" }}</small></h3>{% endifchanged %}
     <div class="rec">
-      <div class="when"><b>{% if r.period == 'morning' %}☀️ 早上{% elif r.period == 'evening' %}🌙 晚上{% else %}🕒 其他{% endif %}</b>{{ r.measured_at|date:"H:i" }}</div>
+      <div class="when"><b>{% if r.period == 'morning' %}{% icon 'sun' css='ic-sun' %} 早上{% elif r.period == 'evening' %}{% icon 'moon' css='ic-moon' %} 晚上{% else %}{% icon 'clock' %} 其他{% endif %}</b>{{ r.measured_at|date:"H:i" }}</div>
       <div class="val">
         <b>{{ r.systolic }}/{{ r.diastolic }}</b> <small class="muted" style="display:inline">mmHg</small>
+        {% with lv=r.alert_level %}{% if lv == "very_high" %}<span class="bp-tag danger">非常高</span>{% elif lv == "low" %}<span class="bp-tag caution">偏低</span>{% endif %}{% endwith %}
         <small class="muted">心跳 {{ r.pulse }}・{% if r.readings_count == 2 %}2 遍平均{% else %}量 1 遍{% endif %}{% if r.note %}・{{ r.note }}{% endif %}</small>
       </div>
       <a class="rec-edit" href="{% url 'records:edit' r.pk %}" aria-label="修改或刪除這筆紀錄">修改</a>
@@ -94,7 +99,7 @@
 </section>
 
 <details class="card filter-box"{% if is_filtered or filter_form.errors %} open{% endif %}>
-  <summary><b>🔍 篩選日期・匯出 CSV</b></summary>
+  <summary><b>{% icon "search" %} 篩選日期・匯出 CSV</b></summary>
   <form method="get" class="filter" style="margin-top:12px">
     <div class="field" style="margin:0"><label for="id_start">開始日期</label>{{ filter_form.start }}</div>
     <div class="field" style="margin:0"><label for="id_end">結束日期</label>{{ filter_form.end }}</div>

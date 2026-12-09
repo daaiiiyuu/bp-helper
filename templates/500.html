@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static ui %}<!DOCTYPE html>
 {% comment %}
   網站內部出錯時顯示。這一頁故意不繼承 base.html：
   出錯的原因可能就在共用版面裡，再用它來顯示錯誤頁只會再錯一次。
@@ -14,7 +14,7 @@
 <body>
   <main class="wrap" style="padding-top:2rem">
     <div class="card" style="text-align:center">
-      <div style="font-size:3rem" aria-hidden="true">🛠️</div>
+      <div class="state-icon">{% icon "alert" %}</div>
       <h1>系統暫時出了點問題</h1>
       <p>剛剛的動作沒有完成，請稍後再試一次。</p>
       <a class="btn btn-block" href="/">回首頁</a>

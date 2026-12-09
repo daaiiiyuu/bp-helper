@@ -36,6 +36,14 @@ class Question(models.Model):
     # 答錯時「返回重新複習」要跳到哪個衛教主題（對應 content.TOPICS 的 slug）
     topic_slug = models.CharField("相關衛教主題", max_length=30, blank=True,
                                   help_text="prepare、posture、722、steps 或 record；答錯時「返回重新複習」會連到這個主題")
+    # 題庫出處（組員整理：6 類 × 5 題），答題後顯示在解說下面
+    category = models.CharField("類別", max_length=20, blank=True,
+                                help_text="例如：量測前、量測姿勢、量測習慣、紀錄與判讀、迷思與照護、生活習慣")
+    source_title = models.CharField("資料來源名稱", max_length=60, blank=True,
+                                    help_text="答題後顯示，例如：國健署｜722量測原則")
+    source_url = models.URLField("資料來源網址", max_length=300, blank=True)
+    source_note = models.CharField("來源備註", max_length=100, blank=True,
+                                   help_text="例如：這題是本專題的設計建議，不是臨床指引")
     image = models.ImageField("題目圖片（選填）", upload_to="quiz/", blank=True,
                               validators=IMAGE_VALIDATORS, help_text=IMAGE_HELP)
     image_alt = models.CharField("圖片說明（選填）", max_length=100, blank=True,

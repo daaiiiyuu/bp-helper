@@ -18,8 +18,8 @@
   --warn-soft: #fdf0e6;
   --sys: #c8443a;   /* 收縮壓線 */
   --dia: #2f6fb3;   /* 舒張壓線 */
-  --radius: 16px;
-  --shadow: 0 2px 10px rgba(18, 52, 77, .06);
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(18, 52, 77, .05);
 }
 
 * { box-sizing: border-box; }
@@ -54,7 +54,8 @@ small, .muted { color: var(--muted); }
 .topbar-inner { display: flex; align-items: center; justify-content: space-between; height: 54px; }
 .brand { color: #fff; font-weight: 700; text-decoration: none; font-size: 1.08rem; }
 .brand-mark { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 8px;
-  border-radius: 8px; background: #fff; color: var(--primary); font-size: .9rem; }
+  border-radius: 8px; background: #fff; color: var(--primary); }
+.brand-mark .ic { width: 18px; height: 18px; fill: currentColor; stroke: none; }
 .topbar-right { display: flex; align-items: center; gap: 10px; }
 .who { color: #fff; font-size: .9rem; text-decoration: none; max-width: 8em; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
@@ -111,6 +112,8 @@ html.big .rec .when { flex-basis: 90px; }
 .btn-outline { background: #fff; color: var(--primary); }
 .btn-outline:hover { background: var(--primary-soft); color: var(--primary-dark); }
 .btn-danger { background: #b93a32; border-color: #b93a32; }
+.btn-danger:hover { background: #962e27; border-color: #962e27; }
+.btn.btn-danger-outline { color: #b93a32; border-color: #e2b2ad; }
 .btn-block { display: flex; width: 100%; }
 .btn-sm { min-height: 36px; padding: 0 14px; font-size: .9rem; border-radius: 10px; }
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -281,11 +284,13 @@ input[type=date], input[type=datetime-local] { -webkit-appearance: none; appeara
 /* ---------- 量測時間：自動現在時間 / 補登 ---------- */
 .time-box { border: 2px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; }
 .now-clock { display: flex; gap: 12px; align-items: center; }
-.now-icon { font-size: 1.8rem; }
+.now-icon { font-size: 1.8rem; color: var(--primary); display: flex; }
 .now-clock b { display: block; font-size: 1.2rem; color: var(--ink); }
 .toggle { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px;
   border-top: 1px dashed var(--line); font-weight: 600; cursor: pointer; }
 .toggle input { width: 22px; height: 22px; accent-color: var(--primary); }
+.toggle.top { align-items: flex-start; }
+.toggle.top input { margin-top: 3px; flex: none; }
 .backfill-field { display: none; margin: 12px 0 0; }
 .time-box:has(#id_backfill:checked) .backfill-field, .time-box.is-backfill .backfill-field { display: block; }
 .time-box:has(#id_backfill:checked) .now-clock { opacity: .4; }
@@ -353,7 +358,8 @@ input[type=date], input[type=datetime-local] { -webkit-appearance: none; appeara
 .settings-list a, .settings-list button { display: flex; justify-content: space-between; align-items: center;
   padding: 14px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit;
   color: var(--text); text-decoration: none; cursor: pointer; text-align: left; width: 100%; }
-.settings-list .go { color: var(--muted); }
+.settings-list .go { color: var(--muted); white-space: nowrap; }
+.settings-list .ic { color: var(--primary); margin-right: 4px; }
 
 /* ---------- 首頁：今天卡片 ---------- */
 .greet { font-size: 1.35rem; margin: 4px 0 12px; }
@@ -376,11 +382,14 @@ input[type=date], input[type=datetime-local] { -webkit-appearance: none; appeara
 .mini-722 .go { font-size: 1.6rem; color: var(--muted); }
 .last-line { font-size: .92rem; margin: 0 4px 14px; }
 .last-line b { color: var(--ink); }
-.quick-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.quick-links a { display: grid; justify-items: center; gap: 4px; padding: 14px 6px; background: #fff;
-  border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--ink);
-  font-weight: 600; font-size: .92rem; text-align: center; }
-.quick-links span { font-size: 1.5rem; }
+.quick-links { display: grid; background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  margin-bottom: 16px; }
+.quick-links a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; text-decoration: none;
+  color: var(--ink); font-weight: 600; border-top: 1px solid var(--line); }
+.quick-links a:first-child { border-top: 0; }
+.quick-links a > span:not(.go) { flex: 1; }
+.quick-links .ic { width: 1.3em; height: 1.3em; color: var(--primary); }
+.quick-links .go { color: var(--muted); }
 
 /* ---------- 首頁（未登入）：三個步驟 ---------- */
 .steps3 { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px; }
@@ -513,7 +522,6 @@ html.huge .tabbar a { font-size: 16px; }
 html.huge .brand-text { display: none; }                /* 特大時標題列只留圖示，避免擠到換行 */
 html.huge .num-field { grid-template-columns: 1fr; }   /* 特大：說明與輸入框上下排 */
 html.huge .slots { grid-template-columns: 1fr; }        /* 首頁「今天」早晚改成上下排 */
-html.huge .quick-links { grid-template-columns: 1fr; }
 html.huge .rule722 { grid-template-columns: 1fr; }
 html.huge .stats { grid-template-columns: 1fr; }
 html.huge .filter { grid-template-columns: 1fr; }
@@ -550,7 +558,7 @@ html.huge .read-row { flex-direction: column; }
 /* ---------- 靜坐 5 分鐘倒數 ---------- */
 .rest-timer { background: var(--primary-soft); border-radius: 14px; padding: 14px; margin: 4px 0 14px; }
 .rt-face { display: flex; align-items: center; gap: 12px; }
-.rt-icon { font-size: 2rem; }
+.rt-icon { font-size: 2rem; color: var(--primary); display: flex; }
 .rt-time { display: block; font-size: 2.4rem; font-weight: 800; color: var(--ink); line-height: 1.1;
   font-variant-numeric: tabular-nums; }
 .rt-msg { color: var(--primary-dark); font-weight: 600; }
@@ -569,3 +577,30 @@ html.huge .read-row { flex-direction: column; }
 .install-box p, .install-box ol { margin: 6px 0 10px; }
 .install-box ol { padding-left: 22px; }
 .install-box.installed { border-style: solid; color: var(--ok); font-weight: 700; background: var(--ok-soft); }
+
+/* ---------- 線條圖示（{% icon %}，取代 emoji，各平台長得一樣、顏色跟著配色） ---------- */
+.ic { width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic-sun { color: #b8730f; }    /* 早上：暖橘 */
+.ic-moon { color: #5c5a9c; }   /* 晚上：靛藍 */
+.ic-ok { color: var(--ok); }
+.state-icon { color: var(--primary); margin: 4px auto 8px; }
+.state-icon .ic { width: 52px; height: 52px; stroke-width: 1.6; }
+.state-icon.ok { color: var(--ok); }
+.safety-note { color: var(--muted); font-size: .88rem; text-align: center; margin: 4px 8px 0; }
+
+/* ---------- 單次血壓警語（非常高／偏低，見 records/alerts.py） ---------- */
+.bp-alert { border-radius: var(--radius); padding: 16px; margin: 0 0 16px; border: 2px solid; }
+.bp-alert h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bp-alert h2 .ic { width: 1.3em; height: 1.3em; }
+.bp-alert.danger { background: #fdecea; border-color: #b93a32; }
+.bp-alert.danger h2 { color: #8f2a23; }
+.bp-alert.caution { background: var(--warn-soft); border-color: #d98a4e; }
+.bp-alert.caution h2 { color: #7a3a12; }
+.bp-alert .btn + p, .bp-alert .btn { margin-top: 10px; }
+.bp-alert .source { margin-top: 12px; }
+.summary + .bp-alert, .summary ~ .bp-alert { margin-top: 14px; }
+.bp-tag { display: inline-block; font-size: .78rem; font-weight: 700; border-radius: 999px; padding: 0 8px;
+  vertical-align: 2px; margin-left: 4px; }
+.bp-tag.danger { background: #fdecea; color: #8f2a23; }
+.bp-tag.caution { background: var(--warn-soft); color: #7a3a12; }

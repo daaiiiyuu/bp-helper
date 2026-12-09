@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}請重新整理後再送出{% endblock %}
 {% block content %}
 {% comment %}
@@ -6,7 +7,7 @@
   或網站重新啟動過，表單裡的安全碼過期了 —— 重新整理再送一次就好。
 {% endcomment %}
 <div class="card" style="text-align:center">
-  <div style="font-size:3rem" aria-hidden="true">⏳</div>
+  <div class="state-icon">{% icon "hourglass" %}</div>
   <h1>這個頁面開太久了</h1>
   <p>為了保護你的資料，請按「回上一頁」後<strong>重新整理</strong>，再送出一次。</p>
   <button class="btn btn-block" type="button" onclick="history.back()">回上一頁</button>

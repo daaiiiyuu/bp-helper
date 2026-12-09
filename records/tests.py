@@ -440,3 +440,65 @@ class SecretsAndJsTests(TestCase):
         script = _Path(_settings.BASE_DIR) / "records" / "js_tests" / "ble_bp.test.js"
         out = _subprocess.run([node, str(script)], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
+
+
+# ---- 單次血壓警語：非常高（> 180/120，AHA）／偏低（< 90/60，AHA） ----
+from .alerts import LOW, VERY_HIGH, assess
+
+
+class BpAlertTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("amy", password="pass12345")
+        self.client.login(username="amy", password="pass12345")
+
+    def post(self, sys1, dia1, sys2=None, dia2=None):
+        data = {"systolic_1": sys1, "diastolic_1": dia1, "pulse_1": 70, "period": "morning",
+                "measured_at": timezone.localtime().strftime("%Y-%m-%dT%H:%M"), **checklist_post()}
+        if sys2 is not None:
+            data.update(systolic_2=sys2, diastolic_2=dia2, pulse_2=70)
+        return self.client.post(reverse("records:create"), data, follow=True)
+
+    def test_thresholds_follow_the_sources(self):
+        # 高於 180 或高於 120 才算非常高（等於不算）
+        self.assertIsNone(assess(180, 120))
+        self.assertEqual(assess(181, 80), VERY_HIGH)
+        self.assertEqual(assess(150, 121), VERY_HIGH)
+        # 低於 90 或低於 60 才算偏低（等於不算）
+        self.assertIsNone(assess(90, 60))
+        self.assertEqual(assess(89, 70), LOW)
+        self.assertEqual(assess(110, 59), LOW)
+        # 一般偏高不跳單次警語（改看 7 天平均）
+        self.assertIsNone(assess(150, 95))
+
+    def test_very_high_shows_119_and_retest_after_saving(self):
+        r = self.post(190, 110)
+        self.assertContains(r, "血壓非常高")
+        self.assertContains(r, 'href="tel:119"')
+        self.assertContains(r, "至少等 1 分鐘再量一次")
+        self.assertContains(r, "休息後再量一次")
+        self.assertContains(r, "heart.org")
+        # 只顯示一次：重新整理後警語框消失，但紀錄旁的小標籤還在
+        r = self.client.get(reverse("records:list"))
+        self.assertNotContains(r, "立即撥打 119")
+        self.assertContains(r, "非常高")
+
+    def test_low_alert_is_gentle(self):
+        r = self.post(85, 55)
+        self.assertContains(r, "血壓偏低")
+        self.assertContains(r, "沒有不舒服")
+        self.assertNotContains(r, "立即撥打 119")
+
+    def test_alert_uses_the_averaged_value(self):
+        # 兩遍 185 與 175 → 平均 180，不超過 180，不跳警語
+        r = self.post(185, 100, 175, 100)
+        self.assertNotContains(r, "血壓非常高")
+
+    def test_normal_reading_has_no_alert(self):
+        r = self.post(118, 76)
+        self.assertNotContains(r, "bp-alert")
+
+    def test_form_has_hidden_previews_and_thresholds(self):
+        r = self.client.get(reverse("records:create"))
+        self.assertContains(r, 'data-bp-alert="very_high"')
+        self.assertContains(r, 'data-bp-alert="low"')
+        self.assertContains(r, '"very_high_sys": 180')

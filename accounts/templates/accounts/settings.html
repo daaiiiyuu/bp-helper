@@ -1,56 +1,26 @@
 {% extends "base.html" %}
-{% load speech %}
-{% block title %}帳號設定<script>
-// 朗讀程式（speak.js）在頁面最後才載入，所以等整頁載入完再執行
-document.addEventListener("DOMContentLoaded", function () {
-  if (!window.Speak) return;
-  const p = Speak.prefs();
-  const ai = document.getElementById("speak-ai"), sel = document.getElementById("speak-voice");
-  const help = document.getElementById("speak-voice-help");
-  ai.checked = p.mode !== "device";
-  ai.addEventListener("change", () => Speak.setPref("speakMode", ai.checked ? "ai" : "device"));
-  document.querySelectorAll("input[name=speak-rate]").forEach(r => {
-    r.checked = Math.abs(parseFloat(r.value) - p.rate) < 0.01;
-    r.addEventListener("change", () => Speak.setPref("speakRate", r.value));
-  });
-  // 手機的語音清單有時要等一下才會出現
-  function fill() {
-    const voices = Speak.voices();
-    sel.querySelectorAll("option:not([value=''])").forEach(o => o.remove());
-    voices.forEach(v => {
-      const o = document.createElement("option");
-      o.value = v.voiceURI; o.textContent = `${v.name}（${v.lang}）`;
-      sel.appendChild(o);
-    });
-    sel.value = Speak.prefs().voice;
-    help.textContent = voices.length ? `這台裝置有 ${voices.length} 個中文語音；自動挑選目前會用「${voices[0].name}」`
-                                     : "這台裝置沒有找到中文語音，朗讀時只能播放 AI 預錄語音";
-  }
-  sel.addEventListener("change", () => Speak.setPref("speakVoice", sel.value));
-  fill(); Speak.onVoicesChanged(fill);
-});
-</script>
-{% endblock %}
+{% load speech ui %}
+{% block title %}帳號設定{% endblock %}
 {% block content %}
 <h1>帳號設定</h1>
 <div class="card">
   <p>帳號：<b>{{ user.username }}</b><br><small class="muted">已記錄 {{ record_count }} 筆血壓</small></p>
   <div class="settings-list">
-    <a href="{% url 'accounts:password_change' %}"><span>🔑 修改密碼</span><span class="go">›</span></a>
-    <a href="{% url 'records:export' %}"><span>📄 下載全部紀錄（CSV）</span><span class="go">›</span></a>
-    <a href="#" data-toggle-bigtext><span>🔠 字體大小：<b data-bigtext-state>標準</b></span><span class="go">切換（標準／大／特大）</span></a>
-    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit"><span>🚪 登出</span><span class="go">›</span></button></form>
+    <a href="{% url 'accounts:password_change' %}"><span>{% icon "key" %} 修改密碼</span><span class="go">›</span></a>
+    <a href="{% url 'records:export' %}"><span>{% icon "download" %} 下載全部紀錄（CSV）</span><span class="go">›</span></a>
+    <a href="#" data-toggle-bigtext><span>{% icon "text-size" %} 字體大小</span><span class="go"><b data-bigtext-state>標準</b> ›</span></a>
+    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit"><span>{% icon "log-out" %} 登出</span><span class="go">›</span></button></form>
   </div>
 </div>
 <section class="card" id="voice-settings">
-  <h2>🔊 朗讀聲音</h2>
-  <label class="toggle" style="border:0;margin:0;padding:0">
+  <h2>{% icon "volume" %} 朗讀聲音</h2>
+  <label class="toggle top" style="border:0;margin:0;padding:0">
     <input type="checkbox" id="speak-ai" checked>
-    <span>優先使用 AI 預錄語音（比較自然）<br><small class="muted">{% if ai_clips %}已預錄 {{ ai_clips }} 段；沒有預錄的內容會用手機語音{% else %}目前還沒有預錄語音，會使用手機語音{% endif %}</small></span>
+    <span>使用錄好的語音（建議）<br><small class="muted">{% if ai_clips %}聲音比較自然；少數沒錄到的內容會改用手機內建語音{% else %}目前沒有錄好的語音，會使用手機內建語音{% endif %}</small></span>
   </label>
   <div class="field" style="margin-top:14px">
-    <label for="speak-voice">手機語音</label>
-    <select id="speak-voice"><option value="">自動挑選最自然的中文語音（推薦）</option></select>
+    <label for="speak-voice">手機內建語音</label>
+    <select id="speak-voice"><option value="">自動挑選（建議）</option></select>
     <div class="help" id="speak-voice-help"></div>
   </div>
   <div class="field">
@@ -64,7 +34,7 @@ document.addEventListener("DOMContentLoaded", function () {
   {% speech_phrase "sample" as sample_audio %}
   {% include "_speak.html" with text="您好，這是居家量血壓小幫手的朗讀聲音。" audio=sample_audio label="試聽" %}
   <details class="quick-list">
-    <summary>手機語音聽起來很機械？換一個更自然的</summary>
+    <summary>想換手機內建的聲音？</summary>
     <ul>
       <li><b>iPhone</b>：設定 → 輔助使用 → 語音內容 → 聲音 → 中文（台灣）→ 選一個聲音並下載「增強版」</li>
       <li><b>Android</b>：設定 → 文字轉語音輸出 → 偏好的引擎選 Google → 齒輪 → 安裝語音資料 → 中文（台灣）</li>
@@ -77,7 +47,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <div class="card">
   <h2>刪除帳號</h2>
   <p class="muted">刪除後，你的帳號與所有血壓紀錄都會永久刪除，無法復原。建議先下載 CSV 備份。</p>
-  <a class="btn btn-outline btn-sm" style="color:#b93a32;border-color:#e2b2ad" href="{% url 'accounts:delete' %}">刪除我的帳號</a>
+  <a class="btn btn-outline btn-sm btn-danger-outline" href="{% url 'accounts:delete' %}">刪除我的帳號</a>
 </div>
 <script>
 // 朗讀程式（speak.js）在頁面最後才載入，所以等整頁載入完再執行
@@ -102,8 +72,8 @@ document.addEventListener("DOMContentLoaded", function () {
       sel.appendChild(o);
     });
     sel.value = Speak.prefs().voice;
-    help.textContent = voices.length ? `這台裝置有 ${voices.length} 個中文語音；自動挑選目前會用「${voices[0].name}」`
-                                     : "這台裝置沒有找到中文語音，朗讀時只能播放 AI 預錄語音";
+    help.textContent = voices.length ? `自動挑選會用「${voices[0].name}」`
+                                     : "這台裝置沒有中文語音，只會播放錄好的語音";
   }
   sel.addEventListener("change", () => Speak.setPref("speakVoice", sel.value));
   fill(); Speak.onVoicesChanged(fill);

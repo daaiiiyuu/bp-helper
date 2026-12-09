@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static ui %}<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
@@ -22,13 +22,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="量血壓">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
+  <link rel="icon" href="{% static 'icons/icon-192.png' %}">
 </head>
 <body>
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="{% url 'education:home' %}">
-        <span class="brand-mark" aria-hidden="true">♥</span><span class="brand-text">居家量血壓小幫手</span>
+        <span class="brand-mark">{% icon "heart" %}</span><span class="brand-text">居家量血壓小幫手</span>
       </a>
       <div class="topbar-right">
         <button type="button" class="link-btn" data-toggle-bigtext aria-label="切換字體大小">
@@ -64,8 +64,10 @@
 
 
   <footer class="wrap footer">
-    衛教內容依據：衛生福利部國民健康署「居家量血壓 722」。本網站僅供衛教與紀錄，不能取代醫師診斷。<br>
-    115-1 Web 程式設計 · 李佳蓁、李岱諭、陳戎慈 · <a href="{% url 'education:qr' %}">分享本站 QR Code</a>
+    資料來源：國健署「居家量血壓 722」・僅供衛教與紀錄，不能取代醫師診斷
+    {% if request.resolver_match.url_name == "home" %}
+      <br>115-1 Web 程式設計・李佳蓁、李岱諭、陳戎慈・<a href="{% url 'education:qr' %}">分享本站</a>
+    {% endif %}
   </footer>
 
   <script src="{% static 'js/speak.js' %}?v={{ static_v }}"></script>

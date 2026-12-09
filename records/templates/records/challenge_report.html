@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}722 就醫報告{% endblock %}
 {% block content %}
 <div class="no-print" style="margin-bottom:12px">
   <a class="back" href="{% url 'records:challenge' challenge.pk %}">‹ 我的 722 週</a>
   {% if not finished %}<div class="toast toast-warning">這週還沒結束，這是目前的進度；7 天量完後再列印會比較完整。</div>{% endif %}
-  <button class="btn btn-block" onclick="window.print()">🖨️ 列印／存成 PDF</button>
+  <button class="btn btn-block" onclick="window.print()">{% icon "printer" %} 列印／存成 PDF</button>
 </div>
 
 <article class="report card">

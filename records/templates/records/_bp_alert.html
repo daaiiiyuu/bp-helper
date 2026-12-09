@@ -1,0 +1,35 @@
+{% load ui %}{% comment %}
+  單次血壓警語（內容與出處見 records/alerts.py）
+  參數：level = "very_high" 或 "low"；bp = 顯示的數值（例如 "185/110"，可留空）；
+       preview = True 時是「儲存前」的版本（按鈕改成提醒先別急著存）；
+       hidden = True 時先隱藏，由 JavaScript 決定要不要顯示
+{% endcomment %}
+{% if level == "very_high" %}
+<div class="bp-alert danger" role="alert" data-bp-alert="very_high"{% if hidden %} hidden{% endif %}>
+  <h2>{% icon "alert" %} 血壓非常高{% if bp %}（<span data-bp-alert-value>{{ bp }}</span>）{% else %}（<span data-bp-alert-value></span>）{% endif %}</h2>
+  <p><b>如果現在有下面任何一種情況，請立刻撥 119，不要等血壓自己降下來：</b><br>
+     胸痛、呼吸急促、背痛、手腳麻木或無力、視力改變、說話困難。</p>
+  <a class="btn btn-danger btn-block" href="tel:119">立即撥打 119</a>
+  <p style="margin-top:12px"><b>如果沒有這些情況：</b>先坐著安靜休息，至少等 1 分鐘再量一次。
+     如果還是一樣高，請盡快聯絡醫師或醫療人員。</p>
+  {% if preview %}
+    <p class="muted">這次的數字還是可以先存下來，紀錄要照實保留。</p>
+  {% else %}
+    <a class="btn btn-outline btn-block" href="{% url 'records:create' %}">休息後再量一次</a>
+  {% endif %}
+  <p class="source">依據：<a href="{{ alert_sources.crisis.url }}" target="_blank" rel="noopener">{{ alert_sources.crisis.name }}</a>。本網站不是診斷工具。</p>
+</div>
+{% elif level == "low" %}
+<div class="bp-alert caution" role="status" data-bp-alert="low"{% if hidden %} hidden{% endif %}>
+  <h2>{% icon "alert" %} 血壓偏低{% if bp %}（<span data-bp-alert-value>{{ bp }}</span>）{% else %}（<span data-bp-alert-value></span>）{% endif %}</h2>
+  <p>單次偏低，如果<b>沒有不舒服</b>，通常不用擔心。可以先靜坐休息 5 分鐘，再量一次確認。</p>
+  <p><b>如果有頭暈、噁心、視線模糊、心悸或快要昏倒：</b>先坐下或躺下，並聯絡醫師或醫療人員。
+     <b>如果昏倒或意識不清，請撥 119。</b></p>
+  {% if not preview %}
+    <a class="btn btn-outline btn-block" href="{% url 'records:create' %}">休息後再量一次</a>
+  {% endif %}
+  <p class="source">依據：<a href="{{ alert_sources.low.url }}" target="_blank" rel="noopener">{{ alert_sources.low.name }}</a>、
+     <a href="{{ alert_sources.mayo.url }}" target="_blank" rel="noopener">{{ alert_sources.mayo.name }}</a>、
+     國健署 722「量測前靜坐休息 5 分鐘」。本網站不是診斷工具。</p>
+</div>
+{% endif %}

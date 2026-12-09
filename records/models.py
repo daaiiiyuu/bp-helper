@@ -48,6 +48,12 @@ class BloodPressureRecord(models.Model):
     def __str__(self):
         return f"{self.user} {self.measured_at:%Y-%m-%d %H:%M} {self.systolic}/{self.diastolic}"
 
+    @property
+    def alert_level(self):
+        """非常高／偏低的單次警語等級（見 records/alerts.py），不需要警語時是 None"""
+        from .alerts import assess
+        return assess(self.systolic, self.diastolic)
+
 
 class Challenge722(models.Model):
     """

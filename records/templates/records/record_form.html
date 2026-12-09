@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ui %}
 {% load speech %}
 {% load static %}
 {% block title %}量血壓{% endblock %}
@@ -100,11 +101,14 @@
       <div class="sum-bp"><b id="sum-bp">—</b> <span>mmHg</span></div>
       <div class="sum-pulse">心跳 <b id="sum-pulse">—</b> 次/分</div>
     </div>
+    {# 平均後非常高或偏低：儲存前就先提醒（門檻見 records/alerts.py，由下面的 JavaScript 判斷） #}
+    {% include "records/_bp_alert.html" with level="very_high" preview=True hidden=True %}
+    {% include "records/_bp_alert.html" with level="low" preview=True hidden=True %}
 
     {# 量測時間：預設自動使用按下「儲存」那一刻的時間 #}
     <div class="time-box">
       <div class="now-clock">
-        <span class="now-icon" aria-hidden="true">🕒</span>
+        <span class="now-icon">{% icon "clock" %}</span>
         <div><b id="now-text">{{ now|date:"Y/m/d H:i" }}</b><small class="muted">儲存時自動記錄當下時間</small></div>
       </div>
       <label class="toggle">{{ form.backfill }}<span>{{ form.backfill.label }}</span></label>
@@ -224,6 +228,19 @@
     $("sum-bp").textContent = avg("systolic") + " / " + avg("diastolic");
     $("sum-pulse").textContent = avg("pulse");
     $("sum-label").textContent = has2 ? "這次的血壓（2 遍平均）" : "這次的血壓（只量 1 遍）";
+    showAlert(avg("systolic"), avg("diastolic"));
+  }
+
+  /* ---------- 非常高／偏低警語（門檻由伺服器提供，與 records/alerts.py 同一份） ---------- */
+  const T = {{ alert_thresholds_json|safe }};
+  function showAlert(sys, dia) {
+    const level = (sys > T.very_high_sys || dia > T.very_high_dia) ? "very_high"
+                : (sys < T.low_sys || dia < T.low_dia) ? "low" : "";
+    form.querySelectorAll("[data-bp-alert]").forEach(box => {
+      box.hidden = box.dataset.bpAlert !== level;
+      const v = box.querySelector("[data-bp-alert-value]");
+      if (v) v.textContent = sys + "/" + dia;
+    });
   }
 
   /* ---------- 量測時間：時鐘、補登、依時間自動選時段 ---------- */

@@ -48,9 +48,9 @@ class ChoiceInline(admin.TabularInline):
 
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):
-    list_display = ("order", "text", "topic_slug", "has_image")
+    list_display = ("order", "text", "category", "source_title", "has_image")
     list_display_links = ("order", "text")
-    list_filter = ("topic_slug",)
+    list_filter = ("category", "source_title", "topic_slug")
     search_fields = ("text", "explanation")
     ordering = ("order",)
     inlines = [ChoiceInline]
@@ -58,6 +58,11 @@ class QuestionAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("order", "text", "topic_slug")}),
         ("答題後的說明", {"fields": ("explanation", "tip")}),
+        ("出處", {
+            "fields": ("category", "source_title", "source_url", "source_note"),
+            "description": "答題後會顯示「資料來源」連結。題目內容要有可查證的出處；"
+                           "如果是本專題自己的設計建議，請在備註寫清楚，不要寫成醫療指引。",
+        }),
         ("題目圖片（選填）", {
             "fields": ("image", "image_preview", "image_alt"),
             "description": "上傳後，圖片會顯示在題目下方。出題時選項順序會打亂，畫面上的 A／B／C 依位置重新標示，"

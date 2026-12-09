@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}首頁{% endblock %}
 {% block content %}
 {% if today %}
@@ -10,12 +11,12 @@
   </div>
   <div class="slots">
     <div class="slot{% if today.morning %} done{% endif %}">
-      <span class="slot-name">☀️ 早上</span>
+      <span class="slot-name">{% icon "sun" css="ic-sun" %} 早上</span>
       {% if today.morning %}<b>{{ today.morning.systolic }}/{{ today.morning.diastolic }}</b><small>✓ {{ today.morning.measured_at|time:"H:i" }} 已量</small>
       {% else %}<b class="todo">還沒量</b><small>起床後</small>{% endif %}
     </div>
     <div class="slot{% if today.evening %} done{% endif %}">
-      <span class="slot-name">🌙 晚上</span>
+      <span class="slot-name">{% icon "moon" css="ic-moon" %} 晚上</span>
       {% if today.evening %}<b>{{ today.evening.systolic }}/{{ today.evening.diastolic }}</b><small>✓ {{ today.evening.measured_at|time:"H:i" }} 已量</small>
       {% else %}<b class="todo">還沒量</b><small>睡前</small>{% endif %}
     </div>
@@ -49,11 +50,11 @@
 {% endif %}
 
 {% include "_install.html" %}
-<div class="quick-links">
-  <a href="{% url 'education:topics' %}"><span>📖</span>複習怎麼量</a>
-  <a href="{% url 'education:checklist' %}"><span>✅</span>量測前檢查</a>
-  <a href="{% url 'education:quiz_start' %}"><span>❓</span>小測驗</a>
-</div>
+<nav class="quick-links" aria-label="其他功能">
+  <a href="{% url 'education:topics' %}">{% icon "book" %}<span>複習怎麼量</span><span class="go">›</span></a>
+  <a href="{% url 'education:checklist' %}">{% icon "checklist" %}<span>量測前檢查</span><span class="go">›</span></a>
+  <a href="{% url 'education:quiz_start' %}">{% icon "help" %}<span>小測驗</span><span class="go">›</span></a>
+</nav>
 
 {% else %}
 {# ================= 還沒登入：照順序三個步驟 ================= #}
@@ -71,7 +72,7 @@
   </li>
   <li>
     <span class="n">2</span>
-    <div><b>小測驗</b><small>每次 {{ quiz_per_round }} 題（題庫 {{ quiz_count }} 題隨機抽），確認自己記住了</small></div>
+    <div><b>小測驗</b><small>{{ quiz_per_round }} 題，確認自己記住了</small></div>
     <a class="btn btn-outline btn-sm" href="{% url 'education:quiz_start' %}">測驗</a>
   </li>
   <li>

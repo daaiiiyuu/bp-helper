@@ -359,4 +359,38 @@ cd ~/Downloads/bp_helper
 - 衛生福利部國民健康署「居家量血壓 722」衛教資訊：https://www.mohw.gov.tw/cp-16-81625-1.html
 - 衛生福利部新聞稿（健康成人 7 天平均參考值 120/80 mmHg）：https://www.mohw.gov.tw/cp-6651-78746-1.html
 
+### 單次血壓警語（`records/alerts.py`）
+
+用「兩遍平均後」的數值判斷，儲存前（確認頁）與儲存後（紀錄頁最上方，只顯示一次）都會提醒，歷史紀錄旁也會標示。
+
+| 等級 | 門檻 | 網站的提醒 | 出處 |
+|---|---|---|---|
+| 非常高 | 收縮壓 > 180 或 舒張壓 > 120 mmHg | 有胸痛、呼吸急促、背痛、麻木、無力、視力改變、說話困難 → 立即撥 119（附撥號按鈕）；沒有 → 安靜休息至少 1 分鐘再量，仍一樣高請盡快聯絡醫療人員 | [AHA｜When to call 911 for high blood pressure](https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/when-to-call-911-for-high-blood-pressure) |
+| 偏低 | 收縮壓 < 90 或 舒張壓 < 60 mmHg | 沒有不舒服通常不用擔心，可靜坐 5 分鐘再量；頭暈、噁心等 → 聯絡醫療人員；昏倒或意識不清 → 119 | [AHA｜Low blood pressure](https://www.heart.org/en/health-topics/high-blood-pressure/the-facts-about-high-blood-pressure/low-blood-pressure-when-blood-pressure-is-too-low)、[Mayo Clinic｜Low blood pressure](https://www.mayoclinic.org/diseases-conditions/low-blood-pressure/symptoms-causes/syc-20355465)、國健署 722 |
+
+介於中間的「偏高」不做單次警語：單次讀數不能直接確診（題庫 Q18），改看 7 天平均是否超過國健署參考值 120/80。警語文字屬醫療相關內容，正式上線前應請醫護專業人員審閱。
+
+### 小測驗題庫（30 題，6 類 × 5 題，組員整理）
+
+每題的類別與出處存在資料庫（`Question.category / source_title / source_url / source_note`，由 migration `0005_question_sources` 寫入），答題後顯示在解說下面，後台可以修改。
+
+| 類別 | 題號 | 主要出處 |
+|---|---|---|
+| 量測前 | Q01–Q05 | 國健署｜722量測原則 |
+| 量測姿勢 | Q06–Q10 | AHA｜居家血壓量測（Q09：國健署 722） |
+| 量測習慣 | Q11–Q15 | 國健署｜722量測原則（Q14：AHA 居家量測） |
+| 紀錄與判讀 | Q16–Q20 | AHA｜居家血壓量測、國健署 722、國健署｜血壓認識與管理 |
+| 迷思與照護 | Q21–Q25 | 國健署｜血壓認識與管理、AHA｜居家量測、AHA｜急症警訊 |
+| 生活習慣 | Q26–Q30 | 衛福部｜722與3C、AHA、國健署 722；Q30 為設計原則 |
+
+出處網址：
+- 國健署｜722量測原則：https://www.hpa.gov.tw/4705/17466/n
+- 衛福部｜722與3C：https://www.mohw.gov.tw/cp-16-87239-1.html
+- 國健署｜血壓認識與管理：https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=4705&pid=16550&sid=17705
+- AHA｜居家血壓量測：https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/monitoring-your-blood-pressure-at-home/
+- AHA｜急症警訊（台灣緊急電話 119）：https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/when-to-call-911-for-high-blood-pressure
+
+**安全界線**：題庫適用一般成人衛教，不是診斷工具；孕婦、特殊疾病或有個別治療目標者，依醫療人員建議。正式上線前應請醫護專業人員審閱。
+**設計說明**：缺測處理（Q15）、尊重同意（Q24）、互動自由（Q30）是本專題的設計建議，不是獨立的臨床指引，網站上會照實標示。
+
 本網站僅供衛教與紀錄使用，不能取代醫師的診斷。
