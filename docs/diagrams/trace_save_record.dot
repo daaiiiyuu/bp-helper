@@ -1,0 +1,16 @@
+digraph TRACE {
+  graph [rankdir=TB, fontname="Noto Sans CJK TC", nodesep=0.3, ranksep=0.28, bgcolor="white", pad=0.25];
+  node [fontname="Noto Sans CJK TC", fontsize=12, margin="0.25,0.12", width=7.5];
+  edge [color="#0e7c80", penwidth=1.6];
+  s0 [shape=box, style="rounded,filled", fillcolor="#e3f3f2", color="#b9cfcf", fontcolor="#12344d", label=<<B>① 前端</B>　<FONT COLOR="#0e7c80" POINT-SIZE="11">records/templates/records/record_form.html</FONT><BR/><FONT POINT-SIZE="11">4 步驟：量測前檢查 → 第 1 遍 → 第 2 遍 → 確認</FONT><BR/><FONT POINT-SIZE="11">JavaScript 即時算兩遍平均，非常高／偏低先顯示警語預覽</FONT><BR/><FONT POINT-SIZE="11">送出 POST /records/new/（含 CSRF token）</FONT>>];
+  s1 [shape=box, style="rounded,filled", fillcolor="white", color="#b9cfcf", fontcolor="#12344d", label=<<B>② URL</B>　<FONT COLOR="#0e7c80" POINT-SIZE="11">records/urls.py</FONT><BR/><FONT POINT-SIZE="11">path(&quot;new/&quot;, views.record_create, name=&quot;create&quot;)</FONT>>];
+  s2 [shape=box, style="rounded,filled", fillcolor="white", color="#b9cfcf", fontcolor="#12344d", label=<<B>③ View＋Form 驗證</B>　<FONT COLOR="#0e7c80" POINT-SIZE="11">records/views.py・records/forms.py</FONT><BR/><FONT POINT-SIZE="11">record_create()：@login_required</FONT><BR/><FONT POINT-SIZE="11">RecordForm.clean()：數值範圍、收縮壓 &gt; 舒張壓、量測前檢查、時間不可在未來</FONT><BR/><FONT POINT-SIZE="11">to_record_values()：兩遍平均（四捨五入）</FONT>>];
+  s3 [shape=box, style="rounded,filled", fillcolor="white", color="#b9cfcf", fontcolor="#12344d", label=<<B>④ Model → 資料庫</B>　<FONT COLOR="#0e7c80" POINT-SIZE="11">records/models.py</FONT><BR/><FONT POINT-SIZE="11">BloodPressureRecord.objects.create(user=request.user, …)</FONT><BR/><FONT POINT-SIZE="11">→ INSERT INTO records_bloodpressurerecord</FONT>>];
+  s4 [shape=box, style="rounded,filled", fillcolor="white", color="#b9cfcf", fontcolor="#12344d", label=<<B>⑤ 查詢＋計算</B>　<FONT COLOR="#0e7c80" POINT-SIZE="11">records/progress.py・records/alerts.py</FONT><BR/><FONT POINT-SIZE="11">compute_progress()：SELECT 這位使用者 7 天內的紀錄 → 722 進度</FONT><BR/><FONT POINT-SIZE="11">assess()：&gt; 180/120 或 &lt; 90/60 → 記在 session，下一頁顯示警語</FONT>>];
+  s5 [shape=box, style="rounded,filled", fillcolor="#e3f3f2", color="#b9cfcf", fontcolor="#12344d", label=<<B>⑥ 回饋畫面</B>　<FONT COLOR="#0e7c80" POINT-SIZE="11">records/views.py record_list() → record_list.html</FONT><BR/><FONT POINT-SIZE="11">redirect /records/ → SELECT 紀錄（依日期分組、分頁）</FONT><BR/><FONT POINT-SIZE="11">顯示：已儲存訊息、警語、722 打勾格、趨勢圖</FONT>>];
+  s0 -> s1;
+  s1 -> s2;
+  s2 -> s3;
+  s3 -> s4;
+  s4 -> s5;
+}

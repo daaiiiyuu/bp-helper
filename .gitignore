@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .venv/
 db.sqlite3
+db.sqlite3-*
 staticfiles/
 .DS_Store
 media/

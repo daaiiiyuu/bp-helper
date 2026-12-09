@@ -100,6 +100,15 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        # 上台時全班同時操作：SQLite 同一時間只能有一個人寫入，其他人要排隊。
+        # 實測 60 人同時註冊會出現「database is locked」，以下設定讓大家改成排隊等候，而不是直接出錯：
+        #   WAL：寫入時其他人仍可以讀；IMMEDIATE：一開始寫就先排隊，避免中途搶鎖失敗；timeout：最多等 20 秒
+        # （Django 官方文件 SQLite notes 建議的做法）
+        "OPTIONS": {
+            "transaction_mode": "IMMEDIATE",
+            "timeout": 20,
+            "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
+        },
     }
 }
 

@@ -76,6 +76,8 @@ trap 'exit 0' INT TERM
 # 127.0.0.1：只讓 Tunnel 連進來，同一個 Wi-Fi 的人不能繞過 https 直接連
 python manage.py runserver --insecure --noreload "127.0.0.1:$PORT" >"$LOG_DIR/django.log" 2>&1 &
 DJ=$!
+# macOS：網站開著的時候不讓電腦睡眠（網站關掉後自動恢復），上台時不怕螢幕一暗網站就斷
+command -v caffeinate >/dev/null 2>&1 && caffeinate -dims -w "$DJ" &
 
 printf "• 啟動網站"
 for _ in $(seq 1 20); do
@@ -132,7 +134,7 @@ cat <<EOF
   管理後台：    $URL/admin/
 
   ・電腦上也請用上面的 https 網址開（安全模式下 http://127.0.0.1 無法登入）
-  ・每次執行網址都會不同；這個終端機視窗不要關、電腦不要睡眠
+  ・每次執行網址都會不同；這個終端機視窗不要關（網站開著時電腦不會自動睡眠，但不要闔上筆電）
   ・出錯時看：$LOG_DIR/django.log
   ・按 Ctrl+C 關閉
 ============================================================

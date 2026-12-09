@@ -279,6 +279,25 @@ python manage.py shrink_images             # 縮小並換掉原檔
 
 ---
 
+### 全班同時使用的壓力測試（`docs/loadtest.py`）
+
+模擬 N 位同學「同一秒」掃 QR Code，各自完成：註冊 → 看衛教 → 小測驗 5 題 → 新增一筆血壓 → 看紀錄（每人 19 個請求）。
+在 2 核心的雲端主機上、安全模式（`demo.sh` 的設定）實測：
+
+| 同時人數 | 全部完成 | 錯誤 | 最慢的步驟（送出註冊：密碼雜湊運算） |
+|---|---|---|---|
+| 30 | 8.0 秒 | 0 | 中位數 2.7 秒、最慢 3.3 秒 |
+| 60 | 17.3 秒 | 0 | — |
+
+60 人同時註冊原本會出現 `database is locked`，已在 `config/settings.py` 為 SQLite 開啟 WAL、IMMEDIATE 交易與 20 秒等候（Django 官方 SQLite 說明的建議做法）後消失。
+這個測試不含網路（Cloudflare Tunnel、現場 Wi-Fi）；Cloudflare Quick Tunnel 每條最多同時 200 個進行中的請求。
+
+### 報告用圖（`docs/make_diagrams.py`）
+
+ER 圖、系統架構圖、「儲存一筆血壓」功能追蹤圖，直接從 Model 與 urls.py 產生，輸出在 `docs/diagrams/`。程式改了重跑一次即可（需要 Graphviz：`brew install graphviz`）。
+
+---
+
 ## 五之一、上線安全設定
 
 `config/settings.py` 用環境變數區分「本機開發」和「上線」：
