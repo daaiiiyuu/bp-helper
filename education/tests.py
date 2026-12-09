@@ -575,3 +575,87 @@ class SpeechTests(TestCase):
             clip_path(t).write_bytes(b"x")
         r = self.client.get(reverse("education:quiz_question", args=[1]))
         self.assertEqual(r.context["question_audio"].split(), [clip_url(t) for t in texts])
+
+
+# ---- 上台 Demo（demo.sh）：關掉 DEBUG 後的錯誤頁、圖片、網址設定 ----
+import os as _os
+import stat as _stat
+import subprocess as _sp
+import sys as _sys
+
+from django.template.loader import render_to_string as _render
+
+
+class DemoModeTests(TestCase):
+    @override_settings(DEBUG=False)
+    def test_404_is_friendly(self):
+        r = self.client.get("/no-such-page/")
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, "找不到這個頁面", status_code=404)
+        self.assertNotContains(r, "Traceback", status_code=404)
+
+    def test_500_page_renders_without_request(self):
+        # 500 頁不繼承 base.html，沒有 request 也要能顯示
+        html = _render("500.html")
+        self.assertIn("系統暫時出了點問題", html)
+
+    def test_csrf_failure_page_is_friendly(self):
+        client = self.client_class(enforce_csrf_checks=True)
+        r = client.post(reverse("accounts:login"), {"username": "a", "password": "b"})
+        self.assertEqual(r.status_code, 403)
+        self.assertContains(r, "這個頁面開太久了", status_code=403)
+
+    def test_media_is_served_without_path_escape(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(_os.path.join(tmp, "a.txt"), "w") as f:
+            f.write("ok")
+        with override_settings(MEDIA_ROOT=tmp):
+            self.assertEqual(self.client.get("/media/a.txt").status_code, 200)
+            for bad in ("/media/../manage.py", "/media/%2e%2e/manage.py", "/media/..%2fmanage.py"):
+                self.assertIn(self.client.get(bad).status_code, (400, 404), bad)  # 不能讀到媒體資料夾以外的檔案
+
+    def test_demo_script_is_valid_and_executable(self):
+        path = settings_base() / "demo.sh"
+        self.assertTrue(path.stat().st_mode & _stat.S_IXUSR, "demo.sh 要有執行權限")
+        self.assertEqual(_sp.run(["bash", "-n", str(path)]).returncode, 0)
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("DJANGO_DEBUG=0", text)
+        self.assertIn(".demo", text)
+
+    def test_demo_settings_accept_tunnel_url(self):
+        """用 demo.sh 的環境變數另外開一個 Python，模擬從 Tunnel 網址進來"""
+        env = dict(_os.environ,
+                   DJANGO_DEBUG="0", DJANGO_SECRET_KEY="test-" + "x" * 50,
+                   DJANGO_ALLOWED_HOSTS="localhost,127.0.0.1,.trycloudflare.com",
+                   DJANGO_CSRF_TRUSTED_ORIGINS="https://*.trycloudflare.com",
+                   DJANGO_SSL_REDIRECT="0", DJANGO_SERVE_MEDIA="1",
+                   DJANGO_SETTINGS_MODULE="config.settings")
+        code = r'''
+import django; django.setup()
+from django.conf import settings
+from django.db import connection
+from django.test import Client
+from django.test.utils import setup_test_environment
+setup_test_environment(); connection.creation.create_test_db(verbosity=0)
+assert not settings.DEBUG and settings.SERVE_MEDIA
+c = Client(HTTP_HOST="abc-def.trycloudflare.com", HTTP_X_FORWARDED_PROTO="https")
+r = c.get("/"); assert r.status_code == 200, r.status_code
+r = c.get("/qr/"); assert b"https://abc-def.trycloudflare.com/" in r.content
+r = Client(HTTP_HOST="evil.example.com").get("/"); assert r.status_code == 400, r.status_code
+c = Client(enforce_csrf_checks=True, HTTP_HOST="abc-def.trycloudflare.com", HTTP_X_FORWARDED_PROTO="https")
+c.get("/accounts/login/"); token = c.cookies["csrftoken"].value
+r = c.post("/accounts/login/", {"username": "x", "password": "y", "csrfmiddlewaretoken": token},
+           HTTP_ORIGIN="https://abc-def.trycloudflare.com")
+assert r.status_code == 200, r.status_code   # 帳密錯但 CSRF 通過 → 回到登入頁
+print("OK")
+'''
+        r = _sp.run([_sys.executable, "-c", code], cwd=settings_base(), env=env,
+                    capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertIn("OK", r.stdout)
+
+
+def settings_base():
+    from django.conf import settings
+    return _Path(settings.BASE_DIR)

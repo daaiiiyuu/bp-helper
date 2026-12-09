@@ -139,6 +139,9 @@ SPEECH_MODEL = os.environ.get("SPEECH_MODEL", "gemini-3.1-flash-tts-preview")
 # 跟 db.sqlite3 一樣是「網站資料」，存在這台電腦上，不會進 GitHub（見 .gitignore）
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# 後台上傳的圖片要不要由 Django 自己提供：開發模式一定會；
+# 用 demo.sh 上台展示（DEBUG=0）時也要開，否則衛教圖片會破圖。正式主機改由主機設定提供
+SERVE_MEDIA = DEBUG or os.environ.get("DJANGO_SERVE_MEDIA", "0") == "1"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024  # 比圖片上限 5 MB 稍大，留給表單其他欄位
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -152,6 +155,15 @@ if not DEBUG:
     SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SSL_REDIRECT", "1") == "1"
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
     SECURE_REFERRER_POLICY = "same-origin"
+
+# 關掉 DEBUG 後，網站出錯時 Django 預設只會寄信給管理者（我們沒設定），終端機什麼都看不到。
+# 這裡改成把錯誤印在終端機（demo.sh 會存進 .demo/django.log），方便現場查原因；觀眾只會看到友善的錯誤頁
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
+}
 
 # 登入維持 90 天：長輩忘記密碼就等於流失（登入頁可取消「記住我」）
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 90

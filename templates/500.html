@@ -1,0 +1,24 @@
+{% load static %}<!DOCTYPE html>
+{% comment %}
+  網站內部出錯時顯示。這一頁故意不繼承 base.html：
+  出錯的原因可能就在共用版面裡，再用它來顯示錯誤頁只會再錯一次。
+  錯誤的詳細內容只會印在終端機（.demo/django.log），不會給觀眾看到。
+{% endcomment %}
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>系統暫時出了點問題｜居家量血壓小幫手</title>
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body>
+  <main class="wrap" style="padding-top:2rem">
+    <div class="card" style="text-align:center">
+      <div style="font-size:3rem" aria-hidden="true">🛠️</div>
+      <h1>系統暫時出了點問題</h1>
+      <p>剛剛的動作沒有完成，請稍後再試一次。</p>
+      <a class="btn btn-block" href="/">回首頁</a>
+    </div>
+  </main>
+</body>
+</html>

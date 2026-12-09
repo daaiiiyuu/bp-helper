@@ -2,9 +2,9 @@
 URL Routing：分配首頁、衛教、測驗、紀錄等網址（提案第 08 頁）
 """
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 
 admin.site.site_header = "居家量血壓小幫手｜管理後台"
 admin.site.site_title = "居家量血壓小幫手 後台"
@@ -23,6 +23,11 @@ urlpatterns = [
     path("", include("education.urls")),           # 首頁、衛教主題、Quiz、檢查清單
 ]
 
-# 開發模式（runserver）由 Django 直接提供上傳的圖片；正式上線時改由主機設定（見 README）
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# 後台上傳的圖片：開發模式與 demo.sh 由 Django 直接提供；正式上線時改由主機設定（見 README）
+# （django.conf.urls.static 在 DEBUG=0 時什麼都不做，所以這裡直接掛 serve；serve 會擋掉 ../ 之類的路徑）
+def media(request, path):
+    return serve(request, path, document_root=settings.MEDIA_ROOT)
+
+
+if settings.SERVE_MEDIA:
+    urlpatterns += [re_path(r"^%s(?P<path>.*)$" % settings.MEDIA_URL.lstrip("/"), media)]

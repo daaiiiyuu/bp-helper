@@ -6,3 +6,4 @@ staticfiles/
 .DS_Store
 media/
 .env
+.demo/

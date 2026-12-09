@@ -277,8 +277,36 @@ python manage.py generate_speech --engine macos            # Mac 內建語音（
 | `DJANGO_SECRET_KEY` | 開發用假金鑰 | **必填**；`DEBUG=0` 卻沒設定時會直接報錯，避免把不安全的設定推上線 |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | 你的網域 |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | 空 | `https://你的網域` |
+| `DJANGO_SSL_REDIRECT` | — | 預設 `1`（http 自動轉 https）；前面已經是 https 的 Tunnel 設 `0` |
+| `DJANGO_SERVE_MEDIA` | — | `1` = 後台上傳的圖片由 Django 提供（`demo.sh` 會開）；正式主機改由主機設定 |
 
-`DEBUG=0` 時會自動開啟 HTTPS-only Cookie、HSTS、HTTPS 轉址。資料庫 `db.sqlite3` 與 `.venv/` 都寫在 `.gitignore`，不會被上傳到 GitHub。
+`DEBUG=0` 時會自動開啟 HTTPS-only Cookie、HSTS、HTTPS 轉址，網址打錯或系統出錯時顯示友善的錯誤頁（`templates/404.html`、`500.html`、`403_csrf.html`），不會露出程式碼與設定；錯誤細節只印在終端機。資料庫 `db.sqlite3` 與 `.venv/` 都寫在 `.gitignore`，不會被上傳到 GitHub。
+
+---
+
+## 五之二、上台 Demo：一鍵開給大家用（`demo.sh`）
+
+不用架主機，直接用自己的 Mac 當伺服器，透過 Cloudflare Tunnel 產生一個 https 網址，台下觀眾用任何網路（4G／5G、別的 Wi-Fi）都能開。
+
+```bash
+brew install cloudflared          # 只要裝一次
+cd ~/Downloads/bp_helper
+./demo.sh                         # 按 Ctrl+C 關閉
+```
+
+`demo.sh` 會自動：
+1. 在 `.env` 產生 `DJANGO_SECRET_KEY`（第一次才會；只存在自己電腦）
+2. 用**安全模式**（`DEBUG=0`）啟動 Django，只開放 `127.0.0.1` 給 Tunnel 連，允許 `*.trycloudflare.com`
+3. 關掉上次沒關乾淨、占用 8000 port 的程式
+4. 開 Tunnel（`--protocol http2`，避開會擋 QUIC 的網路），等連線註冊完成才印網址
+5. 印出網址與 QR Code，並在瀏覽器打開 `/qr/` 頁，可以直接投影給台下掃
+
+注意事項：
+- 每次執行網址都不同；終端機不要關、電腦不要睡眠（可在「系統設定 → 電池」暫時關掉自動睡眠）。
+- 安全模式下登入 Cookie 只走 https，電腦上也請用印出來的 https 網址開，不要用 `http://127.0.0.1:8000`。
+- 執行紀錄在 `.demo/`（`django.log` 看錯誤、`tunnel.log` 看連線），已寫在 `.gitignore`。
+- Tunnel 出現 `429` 代表短時間開太多次，等 5～10 分鐘再執行。
+- 拍照辨識共用同一把 Gemini 免費 Key，台下很多人同時拍可能把當天額度用完；用完時網站會請使用者改成手動輸入。
 
 ---
 

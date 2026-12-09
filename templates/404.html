@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}找不到這個頁面{% endblock %}
+{% block content %}
+{% comment %}
+  關掉 DEBUG（上線、demo.sh）後，網址打錯會看到這一頁，而不是 Django 的技術錯誤頁。
+{% endcomment %}
+<div class="card" style="text-align:center">
+  <div style="font-size:3rem" aria-hidden="true">🔍</div>
+  <h1>找不到這個頁面</h1>
+  <p>網址可能打錯了，或這筆資料已經被刪除。</p>
+  <a class="btn btn-block" href="{% url 'education:home' %}">回首頁</a>
+</div>
+{% endblock %}
