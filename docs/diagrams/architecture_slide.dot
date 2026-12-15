@@ -1,0 +1,37 @@
+
+digraph ARCHS {
+  graph [rankdir=TB, fontname="Noto Sans CJK TC", nodesep=0.5, ranksep=0.55, bgcolor="white", pad=0.2, newrank=true];
+  node [fontname="Noto Sans CJK TC", fontsize=22, margin="0.2,0.1"];
+  edge [fontname="Noto Sans CJK TC", fontsize=18, color="#0e7c80", fontcolor="#12344d", penwidth=2.2];
+  user [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, fillcolor="#e3f3f2", label="使用者
+手機／電腦瀏覽器
+（可加到主畫面）"];
+  tunnel [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, label="Cloudflare Tunnel
+https 網址＋QR Code"];
+  urls [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, label="URL Routing
+config/urls.py"];
+  subgraph cluster_v { label="View"; fontsize=22; fontcolor="#12344d"; color="#b9cfcf"; style="rounded";
+    edu [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, label="education
+衛教・小測驗・檢查清單"];
+    rec [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, label="records
+血壓紀錄 CRUD・722 週・報告"];
+    acc [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, label="accounts
+註冊・登入・設定"];
+  }
+  model [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, label="Model（ORM）"];
+  db [shape=cylinder, style=filled, fillcolor="#e3f3f2", color="#0e7c80", fontcolor="#12344d", label="SQLite
+db.sqlite3"];
+  tpl [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, label="Template＋Static
+HTML・CSS・JS・預錄語音"];
+  gemini [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", fontcolor="#12344d", penwidth=1.8, style="rounded,dashed", label="Gemini API
+拍照辨識"];
+  user -> tunnel -> urls;
+  urls -> edu; urls -> rec; urls -> acc;
+  edu -> model; rec -> model; acc -> model;
+  model -> db [label=" SQL "];
+  rec -> gemini [style=dashed];
+  edu -> tpl; rec -> tpl; acc -> tpl;
+  tpl -> user [label=" 回傳畫面 ", constraint=false, style=dashed];
+  { rank=same; user; tunnel; urls; }
+  { rank=same; tpl; model; gemini; }
+}

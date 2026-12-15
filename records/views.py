@@ -25,9 +25,9 @@ from education.content import CHECKLIST_ITEMS, SOURCE_722, SOURCE_REFERENCE_VALU
 from .alerts import ALERT_SOURCES, assess, thresholds as alert_thresholds
 from education.views import checklist_recently_done
 
-from .calendar import build_ics
+from .calendar import build_daily_ics, build_ics
 from .charts import build_trend_chart
-from .forms import ChallengeForm, DateFilterForm, RecordEditForm, RecordForm, guess_period
+from .forms import ChallengeForm, DailyReminderForm, DateFilterForm, RecordEditForm, RecordForm, guess_period
 from .models import BloodPressureRecord, Challenge722
 from .progress import compute_progress, rolling_progress
 from .vision import VisionError, recognize
@@ -256,6 +256,31 @@ def challenge_ics(request, pk):
     resp = HttpResponse(content, content_type="text/calendar; charset=utf-8")
     # inline：iPhone Safari 會直接跳出「加入行事曆」
     resp["Content-Disposition"] = f'inline; filename="722_{ch.start_date:%Y%m%d}.ics"'
+    return resp
+
+
+def daily_reminder_initial(user):
+    """預設時間：有做過 722 就沿用當時設定的時間，否則早上 7:00、晚上 21:30"""
+    last = Challenge722.objects.filter(user=user).order_by("-start_date", "-pk").first()
+    return {
+        "morning": True, "evening": True,
+        "morning_time": last.morning_time if last else time(7, 0),
+        "evening_time": last.evening_time if last else time(21, 30),
+    }
+
+
+@login_required
+def daily_ics(request):
+    """設定頁「每天提醒量血壓」：用 GET 送出時段，回傳每天重複的 .ics（不存資料庫）"""
+    form = DailyReminderForm(request.GET)
+    if not form.is_valid():
+        errors = [e for errs in form.errors.values() for e in errs]
+        messages.error(request, errors[0] if errors else "提醒時間有誤，請再選一次")
+        return redirect(reverse("accounts:settings") + "#reminder")
+    content, _ = build_daily_ics(form.times(), request.build_absolute_uri(reverse("records:create")),
+                                 owner=request.user.pk, host=request.get_host().split(":")[0])
+    resp = HttpResponse(content, content_type="text/calendar; charset=utf-8")
+    resp["Content-Disposition"] = 'inline; filename="daily_bp.ics"'
     return resp
 
 

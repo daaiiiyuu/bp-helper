@@ -1,0 +1,16 @@
+digraph TS {
+  graph [rankdir=TB, fontname="Noto Sans CJK TC", ranksep=0.22, bgcolor="white", pad=0.2];
+  node [fontname="Noto Sans CJK TC", margin="0.3,0.12", width=6.6];
+  edge [color="#0e7c80", penwidth=2.2];
+  s0 [shape=box, style="rounded,filled", fillcolor="#e3f3f2", color="#0e7c80", penwidth=1.8, label=<<B><FONT POINT-SIZE="20" COLOR="#12344d">① 前端</FONT></B>　<FONT POINT-SIZE="16" COLOR="#0e7c80">record_form.html</FONT><BR/><FONT POINT-SIZE="17" COLOR="#12344d">4 步驟輸入、JS 算兩遍平均、送出 POST</FONT>>];
+  s1 [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", penwidth=1.8, label=<<B><FONT POINT-SIZE="20" COLOR="#12344d">② URL</FONT></B>　<FONT POINT-SIZE="16" COLOR="#0e7c80">records/urls.py</FONT><BR/><FONT POINT-SIZE="17" COLOR="#12344d">new/ → record_create</FONT>>];
+  s2 [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", penwidth=1.8, label=<<B><FONT POINT-SIZE="20" COLOR="#12344d">③ View＋Form</FONT></B>　<FONT POINT-SIZE="16" COLOR="#0e7c80">views.py・forms.py</FONT><BR/><FONT POINT-SIZE="17" COLOR="#12344d">登入檢查、RecordForm 驗證、兩遍平均</FONT>>];
+  s3 [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", penwidth=1.8, label=<<B><FONT POINT-SIZE="20" COLOR="#12344d">④ Model</FONT></B>　<FONT POINT-SIZE="16" COLOR="#0e7c80">models.py</FONT><BR/><FONT POINT-SIZE="17" COLOR="#12344d">BloodPressureRecord.create → INSERT</FONT>>];
+  s4 [shape=box, style="rounded,filled", fillcolor="white", color="#0e7c80", penwidth=1.8, label=<<B><FONT POINT-SIZE="20" COLOR="#12344d">⑤ 計算</FONT></B>　<FONT POINT-SIZE="16" COLOR="#0e7c80">progress.py・alerts.py</FONT><BR/><FONT POINT-SIZE="17" COLOR="#12344d">722 進度、非常高／偏低警語</FONT>>];
+  s5 [shape=box, style="rounded,filled", fillcolor="#e3f3f2", color="#0e7c80", penwidth=1.8, label=<<B><FONT POINT-SIZE="20" COLOR="#12344d">⑥ 畫面</FONT></B>　<FONT POINT-SIZE="16" COLOR="#0e7c80">record_list.html</FONT><BR/><FONT POINT-SIZE="17" COLOR="#12344d">已儲存、警語、722 打勾格、趨勢圖</FONT>>];
+  s0 -> s1;
+  s1 -> s2;
+  s2 -> s3;
+  s3 -> s4;
+  s4 -> s5;
+}

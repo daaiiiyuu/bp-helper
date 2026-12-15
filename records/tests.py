@@ -502,3 +502,72 @@ class BpAlertTests(TestCase):
         self.assertContains(r, 'data-bp-alert="very_high"')
         self.assertContains(r, 'data-bp-alert="low"')
         self.assertContains(r, '"very_high_sys": 180')
+
+
+from datetime import datetime as _dt
+from zoneinfo import ZoneInfo as _Zone
+
+
+class DailyReminderTests(TestCase):
+    """設定頁「每天提醒量血壓」：產生每天重複（RRULE:FREQ=DAILY）的行事曆提醒"""
+    TPE = _Zone("Asia/Taipei")
+
+    def setUp(self):
+        self.user = User.objects.create_user("amy", password="pass12345")
+        self.client.login(username="amy", password="pass12345")
+
+    def ics(self, **params):
+        return self.client.get(reverse("records:daily_ics"), params)
+
+    def test_settings_shows_reminder_with_default_times(self):
+        r = self.client.get(reverse("accounts:settings"))
+        self.assertContains(r, 'id="reminder"')
+        self.assertContains(r, "每天提醒量血壓")
+        self.assertContains(r, 'value="07:00"')
+        self.assertContains(r, 'value="21:30"')
+
+    def test_default_times_follow_last_722(self):
+        Challenge722.objects.create(user=self.user, start_date=timezone.localdate(),
+                                    morning_time="06:30", evening_time="22:00")
+        r = self.client.get(reverse("accounts:settings"))
+        self.assertContains(r, 'value="06:30"')
+        self.assertContains(r, 'value="22:00"')
+
+    def test_both_slots_repeat_daily(self):
+        fixed = _dt(2026, 12, 15, 10, 0, tzinfo=self.TPE)
+        with _mock.patch("django.utils.timezone.now", return_value=fixed):
+            r = self.ics(morning="on", morning_time="07:00", evening="on", evening_time="21:30")
+        self.assertEqual(r["Content-Type"], "text/calendar; charset=utf-8")
+        body = r.content.decode("utf-8")
+        self.assertEqual(body.count("BEGIN:VEVENT"), 2)
+        self.assertEqual(body.count("RRULE:FREQ=DAILY"), 2)
+        self.assertEqual(body.count("BEGIN:VALARM"), 2)
+        # 10:00 時早上 7:00 已過 → 從明天開始：台北 12/16 07:00 = UTC 12/15 23:00
+        self.assertIn("DTSTART:20261215T230000Z", body)
+        # 晚上 21:30 還沒到 → 今天開始：台北 12/15 21:30 = UTC 13:30
+        self.assertIn("DTSTART:20261215T133000Z", body)
+        self.assertIn(f"UID:daily-{self.user.pk}-morning@", body)
+        for line in body.split("\r\n"):
+            self.assertLessEqual(len(line.encode("utf-8")), 75)
+        self.assertTrue(body.endswith("END:VCALENDAR\r\n"))
+
+    def test_only_one_slot(self):
+        body = self.ics(evening="on", evening_time="21:00").content.decode()
+        self.assertEqual(body.count("BEGIN:VEVENT"), 1)
+        self.assertIn("晚上・睡前", body.replace("\r\n ", ""))
+
+    def test_nothing_checked_goes_back_with_message(self):
+        r = self.ics(morning_time="07:00", evening_time="21:30")
+        self.assertRedirects(r, reverse("accounts:settings") + "#reminder", fetch_redirect_response=False)
+        r = self.client.get(reverse("accounts:settings"))
+        self.assertContains(r, "請至少勾選一個提醒時段")
+
+    def test_checked_without_time(self):
+        r = self.ics(morning="on", morning_time="")
+        self.assertEqual(r.status_code, 302)
+
+    def test_login_required(self):
+        self.client.logout()
+        r = self.ics(morning="on", morning_time="07:00")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn(reverse("accounts:login"), r["Location"])

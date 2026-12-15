@@ -227,7 +227,117 @@ def trace_diagram():
     render(dot, "trace_save_record")
 
 
+# ------------------------------------------------------------------ 投影片版（字大、只留重點）
+SLIDE_FIELDS = {   # 每張表只畫 PK、FK 與幾個重點欄位；欄位名稱若被改掉，這裡會直接報錯，圖不會和程式脫節
+    "auth_user": ["id", "username", "password"],
+    "records_bloodpressurerecord": ["id", "user", "measured_at", "period", "systolic", "diastolic", "pulse"],
+    "records_challenge722": ["id", "user", "start_date", "morning_time", "evening_time"],
+    "education_question": ["id", "order", "text", "category", "source_title"],
+    "education_choice": ["id", "question", "text", "is_correct"],
+    "education_stepimage": ["id", "topic_slug", "step", "image"],
+}
+
+
+def slide_table(model, fields, note=""):
+    meta = model._meta
+    rows = []
+    for name in fields:
+        f = meta.get_field(name)
+        key = "PK" if f.primary_key else "FK" if f.is_relation else ""
+        col = f.column if f.is_relation else f.name
+        label = "主鍵" if name == "id" else ("所屬使用者" if name == "user" else "所屬題目" if name == "question"
+                                           else "密碼（雜湊）" if name == "password" else str(f.verbose_name))
+        rows.append(
+            f'<TR><TD ALIGN="LEFT" PORT="{name}_l"><FONT POINT-SIZE="20" COLOR="{TEAL}"><B>{key or " "}</B></FONT></TD>'
+            f'<TD ALIGN="LEFT"><FONT POINT-SIZE="20" COLOR="{INK}">{escape(col)}</FONT></TD>'
+            f'<TD ALIGN="LEFT" PORT="{name}_r"><FONT POINT-SIZE="18" COLOR="{MUTED}">{escape(label)}</FONT></TD></TR>')
+    head = (f'<TR><TD COLSPAN="3" BGCOLOR="{TEAL}" ALIGN="LEFT"><FONT COLOR="white" POINT-SIZE="23"><B>'
+            f'{escape(str(meta.verbose_name))}</B>{escape(note)}</FONT><FONT COLOR="white" POINT-SIZE="15">　{escape(meta.db_table)}</FONT></TD></TR>')
+    return (f'<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="{LINE}" BGCOLOR="white">'
+            + head + "".join(rows) + "</TABLE>>")
+
+
+def er_slide():
+    by_table = {m._meta.db_table: m for app in ("records", "education") for m in apps.get_app_config(app).get_models()}
+    by_table["auth_user"] = User
+    lines = ["digraph ERS {",
+             f'  graph [rankdir=LR, fontname="{FONT}", nodesep=0.4, ranksep=0.9, bgcolor="white", pad=0.2];',
+             f'  node [shape=plaintext, fontname="{FONT}"];',
+             f'  edge [fontname="{FONT}", fontsize=19, color="{TEAL}", fontcolor="{INK}", penwidth=2.4, arrowhead=crow, arrowtail=tee, dir=both];']
+    for table, fields in SLIDE_FIELDS.items():
+        note = "（Django 內建）" if table == "auth_user" else ""
+        lines.append(f"  {table} [label={slide_table(by_table[table], fields, note)}];")
+    for table, model in by_table.items():
+        for f in model._meta.concrete_fields:
+            if f.is_relation and table in SLIDE_FIELDS:
+                lines.append(f'  {f.related_model._meta.db_table}:id_r:e -> {table}:{f.name}_l:w [label=" 1 : N "];')
+    # 排成四欄：使用者 → 紀錄／722 週 ｜ 題目、衛教圖片 → 選項（不可見的邊只用來排版，不代表關聯）
+    lines += ['  records_challenge722 -> education_question [style=invis];',
+              '  records_bloodpressurerecord -> education_stepimage [style=invis];', "}"]
+    render("\n".join(lines), "er_slide")
+
+
+def arch_slide():
+    box = f'shape=box, style="rounded,filled", fillcolor="white", color="{TEAL}", fontcolor="{INK}", penwidth=1.8'
+    dot = f"""
+digraph ARCHS {{
+  graph [rankdir=TB, fontname="{FONT}", nodesep=0.5, ranksep=0.55, bgcolor="white", pad=0.2, newrank=true];
+  node [fontname="{FONT}", fontsize=22, margin="0.2,0.1"];
+  edge [fontname="{FONT}", fontsize=18, color="{TEAL}", fontcolor="{INK}", penwidth=2.2];
+  user [{box}, fillcolor="{SOFT}", label="使用者\n手機／電腦瀏覽器\n（可加到主畫面）"];
+  tunnel [{box}, label="Cloudflare Tunnel\nhttps 網址＋QR Code"];
+  urls [{box}, label="URL Routing\nconfig/urls.py"];
+  subgraph cluster_v {{ label="View"; fontsize=22; fontcolor="{INK}"; color="{LINE}"; style="rounded";
+    edu [{box}, label="education\n衛教・小測驗・檢查清單"];
+    rec [{box}, label="records\n血壓紀錄 CRUD・722 週・報告"];
+    acc [{box}, label="accounts\n註冊・登入・設定"];
+  }}
+  model [{box}, label="Model（ORM）"];
+  db [shape=cylinder, style=filled, fillcolor="{SOFT}", color="{TEAL}", fontcolor="{INK}", label="SQLite\ndb.sqlite3"];
+  tpl [{box}, label="Template＋Static\nHTML・CSS・JS・預錄語音"];
+  gemini [{box}, style="rounded,dashed", label="Gemini API\n拍照辨識"];
+  user -> tunnel -> urls;
+  urls -> edu; urls -> rec; urls -> acc;
+  edu -> model; rec -> model; acc -> model;
+  model -> db [label=" SQL "];
+  rec -> gemini [style=dashed];
+  edu -> tpl; rec -> tpl; acc -> tpl;
+  tpl -> user [label=" 回傳畫面 ", constraint=false, style=dashed];
+  {{ rank=same; user; tunnel; urls; }}
+  {{ rank=same; tpl; model; gemini; }}
+}}"""
+    render(dot, "architecture_slide")
+
+
+def trace_slide():
+    """投影片版的功能追蹤：每步一行重點，字大"""
+    steps = [
+        ("① 前端", "record_form.html", "4 步驟輸入、JS 算兩遍平均、送出 POST"),
+        ("② URL", "records/urls.py", "new/ → record_create"),
+        ("③ View＋Form", "views.py・forms.py", "登入檢查、RecordForm 驗證、兩遍平均"),
+        ("④ Model", "models.py", "BloodPressureRecord.create → INSERT"),
+        ("⑤ 計算", "progress.py・alerts.py", "722 進度、非常高／偏低警語"),
+        ("⑥ 畫面", "record_list.html", "已儲存、警語、722 打勾格、趨勢圖"),
+    ]
+    nodes = []
+    for i, (step, file, what) in enumerate(steps):
+        fill = SOFT if i in (0, 5) else "white"
+        nodes.append(f'  s{i} [shape=box, style="rounded,filled", fillcolor="{fill}", color="{TEAL}", penwidth=1.8, '
+                     f'label=<<B><FONT POINT-SIZE="20" COLOR="{INK}">{escape(step)}</FONT></B>　'
+                     f'<FONT POINT-SIZE="16" COLOR="{TEAL}">{escape(file)}</FONT><BR/>'
+                     f'<FONT POINT-SIZE="17" COLOR="{INK}">{escape(what)}</FONT>>];')
+    dot = "\n".join(["digraph TS {",
+                      f'  graph [rankdir=TB, fontname="{FONT}", ranksep=0.22, bgcolor="white", pad=0.2];',
+                      f'  node [fontname="{FONT}", margin="0.3,0.12", width=6.6];',
+                      f'  edge [color="{TEAL}", penwidth=2.2];',
+                      *nodes, *[f"  s{i} -> s{i+1};" for i in range(len(steps) - 1)], "}"])
+    render(dot, "trace_slide")
+
+
 if __name__ == "__main__":
     er_diagram()
     arch_diagram()
     trace_diagram()
+    er_slide()
+    arch_slide()
+    trace_slide()

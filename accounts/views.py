@@ -42,7 +42,10 @@ def signup(request):
 @login_required
 def settings_page(request):
     from education.speech import SPEECH_DIR
+    from records.forms import DailyReminderForm
+    from records.views import daily_reminder_initial
     return render(request, "accounts/settings.html", {
+        "reminder_form": DailyReminderForm(initial=daily_reminder_initial(request.user)),
         "record_count": request.user.bp_records.count(),
         "ai_clips": len(list(SPEECH_DIR.glob("*.mp3"))) + len(list(SPEECH_DIR.glob("*.wav"))),
     })

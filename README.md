@@ -63,6 +63,7 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 |---|---|---|
 | 我的 722 週 | 選擇今天或明天開始，連續 7 天 × 早晚共 14 格；格子分成「已量／待量／錯過」，顯示「第 N 天、還剩幾次」；存檔時也會顯示目前進度 | `/records/722/start/` |
 | 加入行事曆 | 依使用者自己設定的「起床後」「睡前」時間，產生 `.ics` 檔（14 個量測提醒 ＋ 一年後再做一次 722 的提醒），iPhone／Android 內建行事曆時間到就會響；不需要推播伺服器 | `/records/722/<id>/calendar.ics` |
+| 每天提醒量血壓 | 「設定」頁勾選起床後／睡前與時間，產生每天重複（`RRULE:FREQ=DAILY`）的 `.ics`；722 週結束後平常也能固定量。不存資料庫，要停止就在手機行事曆刪除「所有未來的事件」 | `/records/reminder.ics` |
 | 就醫報告 | 一張 A4：7 天逐筆數值、早上／晚上／整體平均、量測方式與資料來源，最上面留有手寫姓名欄、勾選量測手臂；可直接列印或存成 PDF | `/records/722/<id>/report/` |
 
 ### 介面設計：讓第一次用的長輩也看得懂
@@ -132,7 +133,7 @@ open -e .env             # 在 GEMINI_API_KEY= 或 ANTHROPIC_API_KEY= 後面貼�
 | 血壓折線趨勢圖 | ✅ 完成：收縮壓、舒張壓兩條線，加上國健署參考值虛線；伺服器端產生 SVG，不需要外部套件 |
 | 依日期篩選紀錄 | ✅ 完成 |
 | 紀錄匯出 CSV | ✅ 完成（會套用目前的篩選條件；加了 BOM，用 Excel 開中文不會變亂碼） |
-| 每日量測提醒 | ✅ 以「加入行事曆」實作（見上方）；LINE 推播列為未來展望 |
+| 每日量測提醒 | ✅ 以「加入行事曆」實作：722 週 14 次提醒＋設定頁的每天提醒（見上方）；LINE 推播列為未來展望 |
 | 更多互動題型 | ⏳ 尚未實作 |
 
 ### 額外加上的功能
@@ -210,7 +211,7 @@ bp_helper/
 │   ├── forms.py         輸入表單（兩遍取平均、檢查清單、防呆）
 │   ├── charts.py        趨勢圖座標計算
 │   ├── progress.py      722 進度計算（格子狀態、平均值）
-│   ├── calendar.py      產生 .ics 行事曆檔
+│   ├── calendar.py      產生 .ics 行事曆檔（722 週、每天提醒）
 │   ├── vision.py        拍照辨識血壓（Gemini／Claude 影像辨識）
 │   ├── js_tests/        藍牙解析器的 JavaScript 測試
 │   └── management/commands/seed_demo.py   展示用假資料
@@ -289,7 +290,7 @@ python manage.py shrink_images             # 縮小並換掉原檔
 | 30 | 8.0 秒 | 0 | 中位數 2.7 秒、最慢 3.3 秒 |
 | 60 | 17.3 秒 | 0 | — |
 
-60 人同時註冊原本會出現 `database is locked`，已在 `config/settings.py` 為 SQLite 開啟 WAL、IMMEDIATE 交易與 20 秒等候（Django 官方 SQLite 說明的建議做法）後消失。
+60 人同時註冊原本會出現 `database is locked`，在 `config/settings.py` 加上 20 秒等候與 IMMEDIATE 交易（[Django 官方 SQLite notes](https://docs.djangoproject.com/en/5.2/ref/databases/#sqlite-notes) 的建議）、開啟 WAL 讓讀寫互不阻擋（[SQLite 官方文件](https://www.sqlite.org/wal.html)）後消失。
 這個測試不含網路（Cloudflare Tunnel、現場 Wi-Fi）；Cloudflare Quick Tunnel 每條最多同時 200 個進行中的請求。
 
 ### 報告用圖（`docs/make_diagrams.py`）

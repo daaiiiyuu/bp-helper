@@ -12,6 +12,33 @@
     <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit"><span>{% icon "log-out" %} 登出</span><span class="go">›</span></button></form>
   </div>
 </div>
+<section class="card" id="reminder">
+  <h2>{% icon "bell" %} 每天提醒量血壓</h2>
+  <p class="muted">選好時間後按下按鈕，提醒會加進手機的行事曆，每天時間到手機就會響，網站不用開著。</p>
+  {% with f=reminder_form %}
+  <form method="get" action="{% url 'records:daily_ics' %}">
+    <div class="filter">
+      <div class="field" style="margin:0">
+        <label class="toggle" style="border:0;margin:0;padding:0">{{ f.morning }} {% icon "sun" css="ic-sun" %} 起床後</label>
+        {{ f.morning_time }}
+      </div>
+      <div class="field" style="margin:0">
+        <label class="toggle" style="border:0;margin:0;padding:0">{{ f.evening }} {% icon "moon" css="ic-moon" %} 睡前</label>
+        {{ f.evening_time }}
+      </div>
+    </div>
+    <button class="btn btn-block" type="submit" style="margin-top:16px">{% icon "calendar" %} 加入行事曆提醒</button>
+  </form>
+  {% endwith %}
+  <details class="quick-list">
+    <summary>想改時間或不想再提醒？</summary>
+    <ul>
+      <li><b>改時間</b>：先在手機行事曆刪掉舊的「量血壓」提醒，再回來這裡用新的時間加入一次。</li>
+      <li><b>不想再提醒</b>：在行事曆點開「量血壓」提醒 → 刪除 → 選「所有未來的事件」。</li>
+      <li><b>Android</b>：如果按了只有下載檔案，請用手機內建的行事曆（例如三星日曆）開啟；Google 日曆 App 不能直接開這種檔案。</li>
+    </ul>
+  </details>
+</section>
 <section class="card" id="voice-settings">
   <h2>{% icon "volume" %} 朗讀聲音</h2>
   <label class="toggle top" style="border:0;margin:0;padding:0">

@@ -197,3 +197,26 @@ class ChallengeForm(forms.ModelForm):
             "morning_time": "平常早上起床後的時間",
             "evening_time": "平常準備睡覺前的時間",
         }
+
+
+class DailyReminderForm(forms.Form):
+    """每天提醒量血壓：選早上、晚上（可只選一個）與時間，產生每天重複的行事曆提醒"""
+    TIME = forms.TimeInput(attrs={"type": "time"}, format="%H:%M")
+
+    morning = forms.BooleanField(label="起床後", required=False)
+    morning_time = forms.TimeField(label="起床後時間", required=False, widget=TIME)
+    evening = forms.BooleanField(label="睡前", required=False)
+    evening_time = forms.TimeField(label="睡前時間", required=False, widget=TIME)
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("morning") and not data.get("evening"):
+            raise forms.ValidationError("請至少勾選一個提醒時段")
+        for key in ("morning", "evening"):
+            if data.get(key) and not data.get(f"{key}_time"):
+                self.add_error(f"{key}_time", "請選擇時間")
+        return data
+
+    def times(self):
+        d = self.cleaned_data
+        return {k: (d[f"{k}_time"] if d.get(k) else None) for k in ("morning", "evening")}

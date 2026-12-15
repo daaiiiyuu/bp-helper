@@ -27,6 +27,7 @@
     <p class="muted" style="margin:0">{{ challenge.start_date|date:"m/d" }}–{{ challenge.end_date|date:"m/d" }}，完成 <b style="color:var(--primary)">{{ progress.done }}</b> / {{ progress.total }} 次</p>
     {% include "records/_progress_grid.html" %}
     {% include "records/_averages.html" %}
+    <p class="muted" style="margin:12px 0 0">之後想平常也固定量？到 <a href="{% url 'accounts:settings' %}#reminder">設定 › 每天提醒量血壓</a> 加入行事曆提醒。</p>
     <div class="btn-row" style="margin-top:12px">
       <a class="btn btn-sm" href="{% url 'records:challenge_report' challenge.pk %}">{% icon "printer" %} 列印就醫報告</a>
       <a class="btn btn-outline btn-sm" href="{% url 'records:challenge_start' %}">開始新的 722 週</a>

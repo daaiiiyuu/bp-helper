@@ -47,7 +47,7 @@ def _utc(dt):
     return dt.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def _event(uid, start_local, summary, description, url, stamp):
+def _event(uid, start_local, summary, description, url, stamp, rrule=None):
     end_local = start_local + timedelta(minutes=EVENT_MINUTES)
     lines = [
         "BEGIN:VEVENT",
@@ -55,6 +55,10 @@ def _event(uid, start_local, summary, description, url, stamp):
         f"DTSTAMP:{stamp}",
         f"DTSTART:{_utc(start_local)}",
         f"DTEND:{_utc(end_local)}",
+    ]
+    if rrule:
+        lines.append(f"RRULE:{rrule}")
+    lines += [
         f"SUMMARY:{_escape(summary)}",
         f"DESCRIPTION:{_escape(description)}",
         f"URL:{url}",
@@ -110,5 +114,51 @@ def build_ics(challenge, record_url, host="bp-helper"):
         f"打開網站開始新的 722 週：{record_url}\n資料來源：{SOURCE_722['url']}",
         record_url, stamp)
 
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(_fold(l) for l in lines) + "\r\n", count
+
+
+# ------------------------------------------------------------------
+# 每天提醒量血壓（722 週以外的日常量測）
+# ------------------------------------------------------------------
+DAILY_SLOTS = (("morning", "早上・起床後"), ("evening", "晚上・睡前"))
+
+
+def build_daily_ics(times, record_url, owner, host="bp-helper"):
+    """
+    times：{"morning": time 或 None, "evening": time 或 None}，None 表示不提醒
+    owner：使用者 pk，放進 UID，同一個人重新加入時 UID 相同
+    回傳 .ics 文字內容與提醒個數
+
+    每天重複用 RRULE:FREQ=DAILY，不設結束日期，要停就在手機行事曆刪掉。
+    DTSTART 用 UTC：台灣（Asia/Taipei）沒有日光節約時間，每天同一個 UTC 時刻
+    就是同一個台灣時間。若改成有日光節約的時區，要改用 TZID＋VTIMEZONE。
+    """
+    now = timezone.now()
+    today = timezone.localdate()
+    stamp = _utc(now)
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//bp-helper//daily//ZH-TW",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "X-WR-CALNAME:每天量血壓",
+    ]
+    count = 0
+    for key, label in DAILY_SLOTS:
+        t = times.get(key)
+        if t is None:
+            continue
+        start = datetime.combine(today, t, tzinfo=LOCAL_TZ)
+        if start <= now:
+            start += timedelta(days=1)  # 今天這個時間已經過了，從明天開始
+        lines += _event(
+            f"daily-{owner}-{key}@{host}", start,
+            f"🩺 量血壓（{label}）",
+            f"{PREP_TEXT}\n量完記錄：{record_url}\n"
+            "不想再收到：在行事曆刪除這個提醒，選「所有未來的事件」。",
+            record_url, stamp, rrule="FREQ=DAILY")
+        count += 1
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold(l) for l in lines) + "\r\n", count
