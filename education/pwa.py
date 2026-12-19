@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 
 def manifest(request):
     data = {
-        "name": "居家量血壓小幫手",
+        "name": "血壓小幫手",
         "short_name": "血壓小幫手",   # 手機主畫面圖示下面的名字（太長會被截斷，5 個字剛好）
         "description": "居家血壓量測衛教與紀錄：學會 722 正確量法，記錄每天的血壓",
         "lang": "zh-Hant-TW",

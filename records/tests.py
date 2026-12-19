@@ -387,14 +387,14 @@ def _fake_gemini(text):
         parts = body["contents"][0]["parts"]
         assert "inline_data" in parts[0] and parts[0]["inline_data"]["mime_type"] == "image/jpeg"
         assert req.headers["X-goog-api-key"] == "gem-key"
-        assert "gemini-3.5-flash:generateContent" in req.full_url
+        assert "gemini-3.5-flash-lite:generateContent" in req.full_url
         payload = {"candidates": [{"content": {"parts": [{"text": text}]}}]}
         return _mock.MagicMock(__enter__=lambda s: _io.BytesIO(_json.dumps(payload).encode()),
                                __exit__=lambda *a: False)
     return fake
 
 
-@_override(VISION_API_KEY="gem-key", VISION_PROVIDER="gemini", VISION_MODEL="gemini-3.5-flash",
+@_override(VISION_API_KEY="gem-key", VISION_PROVIDER="gemini", VISION_MODEL="gemini-3.5-flash-lite",
            VISION_DAILY_LIMIT=30)
 class GeminiVisionTests(TestCase):
     def setUp(self):
@@ -407,6 +407,36 @@ class GeminiVisionTests(TestCase):
         with _mock.patch("records.vision.urllib.request.urlopen", _fake_gemini(text)):
             r = self.client.post(reverse("records:recognize"), {"photo": _photo()})
         self.assertEqual(r.json(), {"ok": True, "systolic": 142, "diastolic": 91, "pulse": 77})
+
+    def test_default_gemini_model_is_fast_lite(self):
+        """Flash 實測要 30～60 秒會超過等待上限，預設要用 Flash-Lite"""
+        import importlib, os
+        from config import settings as cfg
+        with _mock.patch.dict(os.environ, {"GEMINI_API_KEY": "x", "VISION_MODEL": "", "VISION_PROVIDER": ""}):
+            importlib.reload(cfg)
+            self.assertEqual(cfg.VISION_MODEL, "gemini-3.5-flash-lite")
+        importlib.reload(cfg)
+
+    def test_timeout_is_logged_and_friendly(self):
+        def slow(req, timeout=None):
+            raise TimeoutError("timed out")
+        with _mock.patch("records.vision.urllib.request.urlopen", slow), \
+                self.assertLogs("records.vision", "WARNING") as logs:
+            r = self.client.post(reverse("records:recognize"), {"photo": _photo()})
+        self.assertIn("連不到辨識服務", r.json()["error"])
+        self.assertIn("TimeoutError", logs.output[0])
+
+    def test_http_error_body_is_logged(self):
+        import urllib.error
+        def bad(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {},
+                                         _io.BytesIO(b'{"error": {"message": "model not found"}}'))
+        with _mock.patch("records.vision.urllib.request.urlopen", bad), \
+                self.assertLogs("records.vision", "WARNING") as logs:
+            r = self.client.post(reverse("records:recognize"), {"photo": _photo()})
+        self.assertIn("（404）", r.json()["error"])
+        self.assertIn("model not found", logs.output[0])
+        self.assertNotIn("gem-key", logs.output[0])
 
     def test_free_tier_privacy_notice(self):
         page = self.client.get(reverse("records:create"))

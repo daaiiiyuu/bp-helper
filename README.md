@@ -1,4 +1,4 @@
-# 居家血壓量測衛教與紀錄系統（居家量血壓小幫手）
+# 血壓小幫手：居家血壓量測衛教與紀錄系統
 
 115-1 Web 程式設計 期末專題｜組員：113029305 李佳蓁、113029418 李岱諭、113029415 陳戎慈
 
@@ -37,7 +37,9 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 
 手機開 `http://<電腦的區網 IP>:8000/`，或在電腦開 `/qr/` 直接掃碼。
 
-**執行測試：** `python manage.py test`（80 個測試，其中包含藍牙解析器的 JavaScript 測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
+**Windows 一鍵更新：** 雙擊專案資料夾裡的 `update_windows.bat`。它會從 GitHub 抓最新版（`git pull`）、第一次執行時建立 `.venv`、安裝 `requirements.txt` 的套件、執行 `migrate`。更新完要把正在執行的網站關掉再重開。第一次在 Windows 使用：先安裝 [Git for Windows](https://git-scm.com/download/win) 與 [Python](https://www.python.org/downloads/)（勾選 Add python.exe to PATH），再 `git clone` 這個 repo；`.env`（API Key）不在 GitHub 上，要在 Windows 另外建立。每台電腦的 `db.sqlite3` 是分開的，帳號與紀錄不會互相同步。
+
+**執行測試：** `python manage.py test`（119 個以上的測試，其中包含藍牙解析器的 JavaScript 測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
 
 ---
 
@@ -99,7 +101,7 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 | 費用 | 有免費方案（有每日次數限制），不用儲值 | 需要儲值 |
 | 申請 | https://aistudio.google.com → Get API key | https://platform.claude.com |
 | `.env` 要填 | `GEMINI_API_KEY=` | `ANTHROPIC_API_KEY=` |
-| 預設模型 | `gemini-3.5-flash` | `claude-haiku-5-5` |
+| 預設模型 | `gemini-3.5-flash-lite`（實測約 1 秒；`gemini-3.5-flash` 要 30～60 秒，會超過網站 30 秒的等待上限） | `claude-haiku-5-5` |
 | 資料使用 | 免費方案上傳的內容**可能被 Google 用於改善產品**，所以畫面上會提醒使用者只拍血壓計螢幕 | 依 Anthropic API 條款（使用前請自行確認） |
 
 ```bash

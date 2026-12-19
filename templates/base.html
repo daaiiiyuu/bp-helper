@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e7c80">
-  <title>{% block title %}居家量血壓小幫手{% endblock %}｜居家血壓量測衛教與紀錄系統</title>
+  <title>血壓小幫手｜{% block title %}首頁{% endblock %}</title>
   {# 字體大小：在畫面出現前就套用，避免字體先小後大閃一下 #}
   <script>
     // 字級：標準／大／特大，記在這台裝置的瀏覽器裡；在畫面出現前就套用，避免字先小後大閃一下
@@ -28,7 +28,7 @@
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="{% url 'education:home' %}">
-        <span class="brand-mark">{% icon "heart" %}</span><span class="brand-text">居家量血壓小幫手</span>
+        <span class="brand-mark">{% icon "heart" %}</span><span class="brand-text">血壓小幫手</span>
       </a>
       <div class="topbar-right">
         <button type="button" class="link-btn" data-toggle-bigtext aria-label="切換字體大小">

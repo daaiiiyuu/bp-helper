@@ -6,8 +6,8 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.static import serve
 
-admin.site.site_header = "居家量血壓小幫手｜管理後台"
-admin.site.site_title = "居家量血壓小幫手 後台"
+admin.site.site_header = "血壓小幫手｜管理後台"
+admin.site.site_title = "血壓小幫手 後台"
 admin.site.index_title = "管理"
 
 from education import pwa

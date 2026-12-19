@@ -713,6 +713,41 @@ class InterfaceStyleTests(TestCase):
         self.assertNotIn("<script", title)
         self.assertNotIn("AI", html.split("<main")[1].split("</main>")[0])   # 畫面上不出現系統用語
 
+    def test_every_title_block_is_plain_text(self):
+        """{% block title %} 裡放了 <script> 等標籤，瀏覽器分頁會直接顯示成文字"""
+        from django.conf import settings as dj
+        root = _Path(dj.BASE_DIR)
+        bad = []
+        for f in root.glob("**/templates/**/*.html"):
+            if ".venv" in f.parts:
+                continue
+            for m in _re.finditer(r"{% block title %}(.*?){% endblock %}", f.read_text(encoding="utf-8"), _re.S):
+                if "<" in m.group(1) or "\n" in m.group(1):
+                    bad.append(str(f.relative_to(root)))
+        self.assertEqual(bad, [])
+
+    def test_windows_update_script(self):
+        """update_windows.bat 要用 CRLF 換行（cmd 才讀得對），而且只做安全的更新步驟"""
+        from django.conf import settings as dj
+        raw = (_Path(dj.BASE_DIR) / "update_windows.bat").read_bytes()
+        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))       # 每一行都是 CRLF
+        text = raw.decode("utf-8")
+        for step in ("git pull --ff-only", "-m venv .venv", "pip install", "-r requirements.txt",
+                     "manage.py migrate --noinput"):
+            self.assertIn(step, text)
+        for danger in ("reset --hard", "del ", "rmdir", "db.sqlite3"):
+            self.assertNotIn(danger, text)                          # 不會刪資料或蓋掉本機修改
+        self.assertIn("*.bat text eol=crlf", (_Path(dj.BASE_DIR) / ".gitattributes").read_text())
+
+    def test_site_name_is_short(self):
+        """網站名稱統一叫「血壓小幫手」"""
+        html = self.client.get(reverse("education:home")).content.decode()
+        self.assertIn("<title>血壓小幫手｜首頁</title>", html)
+        self.assertIn('<span class="brand-text">血壓小幫手</span>', html)
+        self.assertIn("<h1>血壓小幫手</h1>", html)
+        self.assertNotIn("居家量血壓小幫手", html)
+        self.assertEqual(self.client.get(reverse("manifest")).json()["name"], "血壓小幫手")
+
     def test_team_names_only_on_home(self):
         self.assertContains(self.client.get(reverse("education:home")), "陳戎慈")
         self.assertNotContains(self.client.get(reverse("education:topics")), "陳戎慈")

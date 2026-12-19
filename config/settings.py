@@ -138,12 +138,17 @@ _GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
 _CLAUDE_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 VISION_PROVIDER = os.environ.get("VISION_PROVIDER") or ("gemini" if _GEMINI_KEY else "claude" if _CLAUDE_KEY else "")
 VISION_API_KEY = {"gemini": _GEMINI_KEY, "claude": _CLAUDE_KEY}.get(VISION_PROVIDER, "")
-VISION_MODEL = os.environ.get("VISION_MODEL") or {"gemini": "gemini-3.5-flash", "claude": "claude-haiku-5-5"}.get(VISION_PROVIDER, "")
+# Gemini 預設用 Flash-Lite：2026-12-19 在 Mac 上實測同一個簡單請求，gemini-3.5-flash 要 58.6 秒、
+# gemini-3.8-flash 要 29.6 秒（都會先「思考」），gemini-3.5-flash-lite 只要 0.9 秒。
+# 網站最多等 30 秒（records/vision.py 的 TIMEOUT_SECONDS），Flash 太慢會讓辨識一直失敗。
+VISION_MODEL = os.environ.get("VISION_MODEL") or {"gemini": "gemini-3.5-flash-lite", "claude": "claude-haiku-5-5"}.get(VISION_PROVIDER, "")
 VISION_DAILY_LIMIT = int(os.environ.get("VISION_DAILY_LIMIT", "30"))  # 每個帳號每天最多辨識幾次（控制費用與免費額度）
 
 # ---- AI 預錄語音（python manage.py generate_speech 用；網站播放時不需要 Key）----
 GEMINI_API_KEY = _GEMINI_KEY
-SPEECH_MODEL = os.environ.get("SPEECH_MODEL", "gemini-3.1-flash-tts-preview")
+# 原本的 gemini-3.1-flash-tts-preview 已於 2026-11-17 停用，Google 建議改用 gemini-3.8-flash-tts
+# （https://ai.google.dev/gemini-api/docs/deprecations）。只影響重新產生語音，已產生的語音檔不受影響。
+SPEECH_MODEL = os.environ.get("SPEECH_MODEL", "gemini-3.8-flash-tts")
 
 # ---- 使用者上傳的檔案（後台上傳的衛教圖片、題目圖片）----
 # 跟 db.sqlite3 一樣是「網站資料」，存在這台電腦上，不會進 GitHub（見 .gitignore）
@@ -172,7 +177,11 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        # 拍照辨識失敗的原因（Google 回傳的錯誤、逾時）寫到終端機；demo.sh 會存進 .demo/django.log
+        "records.vision": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+    },
 }
 
 # 登入維持 90 天：長輩忘記密碼就等於流失（登入頁可取消「記住我」）

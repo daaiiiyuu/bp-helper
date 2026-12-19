@@ -230,7 +230,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--engine", choices=["gemini", "macos"], default="gemini")
         parser.add_argument("--voice", default="", help="Gemini 預設 Sulafat（溫暖）；Mac 預設自動挑最好的中文聲音")
-        parser.add_argument("--model", default=getattr(settings, "SPEECH_MODEL", "gemini-3.1-flash-tts-preview"))
+        parser.add_argument("--model", default=getattr(settings, "SPEECH_MODEL", "gemini-3.8-flash-tts"))
         parser.add_argument("--style", default=DEFAULT_STYLE)
         parser.add_argument("--rate", type=int, default=0, help="Mac 語音的語速（每分鐘字數，不填用系統預設）")
         parser.add_argument("--delay", type=float, default=6.0, help="Gemini 每段之間等幾秒")

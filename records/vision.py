@@ -18,7 +18,9 @@
 import base64
 import io
 import json
+import logging
 import re
+import time
 import urllib.error
 import urllib.request
 
@@ -29,6 +31,7 @@ from .forms import LABELS, RANGES
 CLAUDE_URL = "https://api.anthropic.com/v1/messages"
 CLAUDE_VERSION = "2023-06-01"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+log = logging.getLogger(__name__)  # 失敗原因寫進紀錄（不含照片與 API Key）
 MAX_SIDE = 1600          # 縮小到最長邊 1600 px：夠看清楚數字，上傳也快
 TIMEOUT_SECONDS = 30
 
@@ -68,16 +71,24 @@ def _post_json(url, body, headers):
     """送出 JSON、取回 JSON；把各種連線錯誤轉成使用者看得懂的訊息"""
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={**headers, "content-type": "application/json"})
+    started = time.monotonic()
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
+        try:
+            detail = e.read().decode("utf-8", "replace")[:300].replace("\n", " ")
+        except Exception:
+            detail = ""
+        log.warning("拍照辨識失敗：HTTP %s %s", e.code, detail)
         if e.code in (401, 403):
             raise VisionError("辨識服務的 API Key 無效，請聯絡網站管理者；現在請先手動輸入")
         if e.code == 429:
             raise VisionError("辨識服務的免費額度暫時用完或太忙，請稍後再試，或先手動輸入")
         raise VisionError(f"辨識服務發生錯誤（{e.code}），請先手動輸入")
-    except (urllib.error.URLError, TimeoutError):
+    except (urllib.error.URLError, TimeoutError) as e:
+        log.warning("拍照辨識失敗：%s，等了 %.1f 秒（上限 %s 秒）",
+                    type(e).__name__, time.monotonic() - started, TIMEOUT_SECONDS)
         raise VisionError("連不到辨識服務，請確認網路，或先手動輸入")
 
 
