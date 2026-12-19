@@ -739,6 +739,18 @@ class InterfaceStyleTests(TestCase):
             self.assertNotIn(danger, text)                          # 不會刪資料或蓋掉本機修改
         self.assertIn("*.bat text eol=crlf", (_Path(dj.BASE_DIR) / ".gitattributes").read_text())
 
+    def test_windows_start_script_is_safe_mode(self):
+        """start_windows.bat 要跟 demo.sh 一樣用安全模式，只聽 127.0.0.1（讓 Tailscale Funnel 轉進來）"""
+        from django.conf import settings as dj
+        raw = (_Path(dj.BASE_DIR) / "start_windows.bat").read_bytes()
+        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
+        text = raw.decode("utf-8")
+        for need in ('DJANGO_DEBUG=0', '.ts.net', 'https://*.ts.net', 'DJANGO_SSL_REDIRECT=0',
+                     'runserver --insecure --noreload 127.0.0.1:%PORT%', 'migrate --noinput'):
+            self.assertIn(need, text)
+        self.assertNotIn("0.0.0.0", text)
+        self.assertNotIn("db.sqlite3", text)
+
     def test_site_name_is_short(self):
         """網站名稱統一叫「血壓小幫手」"""
         html = self.client.get(reverse("education:home")).content.decode()
@@ -777,9 +789,26 @@ class QuizSourceTests(TestCase):
         choice = r.context["choices"][0]
         r = self.client.post(reverse("education:quiz_question", args=[1]), {"choice": choice["pk"]}, follow=True)
         q = r.context["question"]
-        self.assertContains(r, q.source_title)
+        # 網址裡的 & 在 HTML 會寫成 &amp;（第 19、21、23 題），要用跳脫後的字串比對。
+        # 以前直接比對原字串，隨機抽到這 3 題時（約 1/10）測試就會失敗。
+        from django.utils.html import escape
+        self.assertContains(r, escape(q.source_title))
         if q.source_url:
-            self.assertContains(r, f'href="{q.source_url}"')
+            self.assertContains(r, f'href="{escape(q.source_url)}"')
+
+    def test_source_url_with_ampersand_is_linked(self):
+        """固定測一題網址含 & 的題目，不靠隨機抽到"""
+        from django.utils.html import escape
+        q = Question.objects.get(order=19)
+        self.assertIn("&", q.source_url)
+        first = lambda ids, k: [q.pk] + [i for i in ids if i != q.pk][:k - 1]   # 讓第 1 題固定是這題
+        with _mock.patch("education.views.random.sample", side_effect=first):
+            self.client.get(reverse("education:quiz_start"))
+        r = self.client.get(reverse("education:quiz_question", args=[1]))
+        choice = r.context["choices"][0]
+        r = self.client.post(reverse("education:quiz_question", args=[1]), {"choice": choice["pk"]}, follow=True)
+        self.assertEqual(r.context["question"].pk, q.pk)
+        self.assertContains(r, f'href="{escape(q.source_url)}"')
 
 
 class HomeScreenNameTests(TestCase):
