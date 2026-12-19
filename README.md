@@ -37,9 +37,9 @@ DJANGO_ALLOWED_HOSTS=* python manage.py runserver 0.0.0.0:8000
 
 手機開 `http://<電腦的區網 IP>:8000/`，或在電腦開 `/qr/` 直接掃碼。
 
-**Windows 一鍵更新：** 雙擊專案資料夾裡的 `update_windows.bat`。它會從 GitHub 抓最新版（`git pull`）、第一次執行時建立 `.venv`、安裝 `requirements.txt` 的套件、執行 `migrate`。更新完要把正在執行的網站關掉再重開。第一次在 Windows 使用：先安裝 [Git for Windows](https://git-scm.com/download/win) 與 [Python](https://www.python.org/downloads/)（勾選 Add python.exe to PATH），再 `git clone` 這個 repo；`.env`（API Key）不在 GitHub 上，要在 Windows 另外建立。每台電腦的 `db.sqlite3` 是分開的，帳號與紀錄不會互相同步。
+**Windows 一鍵更新：** 雙擊專案資料夾裡的 `update_windows.bat`（實際步驟寫在 `windows/update.ps1`；`.bat` 只負責呼叫，因為批次檔放中文會被 cmd 切壞）。它會從 GitHub 抓最新版（`git pull`）、第一次執行時建立 `.venv`、安裝 `requirements.txt` 的套件、執行 `migrate`。更新完要把正在執行的網站關掉再重開。第一次在 Windows 使用：先安裝 [Git for Windows](https://git-scm.com/download/win) 與 [Python](https://www.python.org/downloads/)（勾選 Add python.exe to PATH），再 `git clone` 這個 repo；`.env`（API Key）不在 GitHub 上，要在 Windows 另外建立。每台電腦的 `db.sqlite3` 是分開的，帳號與紀錄不會互相同步。
 
-**Windows 一鍵開網站（固定網址）：** 雙擊 `start_windows.bat`。它用跟 `demo.sh` 一樣的安全模式（`DEBUG=0`）在 `127.0.0.1:8000` 開網站，再由 [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) 對外提供固定的 https 網址（`https://<電腦名稱>.<tailnet>.ts.net`），網址不會因為重開而改變，加到主畫面的捷徑會一直有效。第一次要用系統管理員 PowerShell 執行 `tailscale funnel --bg 8000`；之後重開機 Funnel 會自動恢復。視窗要一直開著，電腦不能睡眠。更新流程：關掉網站視窗 → 雙擊 `update_windows.bat` → 雙擊 `start_windows.bat`。
+**Windows 上線（固定網址、背景執行）：** 網站由 `windows/serve.py` 執行：安全模式（`DEBUG=0`）、用 waitress（Windows 可用的正式 WSGI 伺服器）加 WhiteNoise 提供靜態檔，只聽 `127.0.0.1:8000`，再由 [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) 對外提供固定的 https 網址（`https://<電腦名稱>.<tailnet>.ts.net`），加到主畫面的捷徑會一直有效。工作排程器的 `BPHelper` 在開機時於背景執行它，不用開任何視窗；輸出寫在 `.demo/server.log`。`update_windows.bat` 更新完會自動重啟網站；`start_windows.bat` 用來手動重啟。兩者都會要求系統管理員權限（背景網站可能以系統管理員身分執行）。第一次設定 Funnel：系統管理員 PowerShell 執行 `tailscale funnel --bg 8000`。
 
 **執行測試：** `python manage.py test`（119 個以上的測試，其中包含藍牙解析器的 JavaScript 測試；push 到 GitHub 時也會由 GitHub Actions 自動執行，設定在 `.github/workflows/tests.yml`）
 

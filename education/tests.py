@@ -726,30 +726,56 @@ class InterfaceStyleTests(TestCase):
                     bad.append(str(f.relative_to(root)))
         self.assertEqual(bad, [])
 
-    def test_windows_update_script(self):
-        """update_windows.bat 要用 CRLF 換行（cmd 才讀得對），而且只做安全的更新步驟"""
+    def _win(self, name):
         from django.conf import settings as dj
-        raw = (_Path(dj.BASE_DIR) / "update_windows.bat").read_bytes()
-        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))       # 每一行都是 CRLF
-        text = raw.decode("utf-8")
-        for step in ("git pull --ff-only", "-m venv .venv", "pip install", "-r requirements.txt",
-                     "manage.py migrate --noinput"):
-            self.assertIn(step, text)
-        for danger in ("reset --hard", "del ", "rmdir", "db.sqlite3"):
-            self.assertNotIn(danger, text)                          # 不會刪資料或蓋掉本機修改
-        self.assertIn("*.bat text eol=crlf", (_Path(dj.BASE_DIR) / ".gitattributes").read_text())
+        return (_Path(dj.BASE_DIR) / name).read_bytes()
 
-    def test_windows_start_script_is_safe_mode(self):
-        """start_windows.bat 要跟 demo.sh 一樣用安全模式，只聽 127.0.0.1（讓 Tailscale Funnel 轉進來）"""
-        from django.conf import settings as dj
-        raw = (_Path(dj.BASE_DIR) / "start_windows.bat").read_bytes()
-        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
-        text = raw.decode("utf-8")
-        for need in ('DJANGO_DEBUG=0', '.ts.net', 'https://*.ts.net', 'DJANGO_SSL_REDIRECT=0',
-                     'runserver --insecure --noreload 127.0.0.1:%PORT%', 'migrate --noinput'):
+    def test_windows_bat_files_are_ascii_wrappers(self):
+        """cmd.exe 會把批次檔裡的 UTF-8 中文切壞（'…' is not recognized），所以 .bat 只放英文、轉呼叫 PowerShell"""
+        for bat, ps1 in (("update_windows.bat", "update.ps1"), ("start_windows.bat", "start.ps1")):
+            raw = self._win(bat)
+            raw.decode("ascii")                                         # 只能有英文
+            self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))       # 每一行都是 CRLF
+            self.assertIn(f"-ExecutionPolicy Bypass -File \"%~dp0windows\\{ps1}\"".encode(), raw)
+        attrs = self._win(".gitattributes").decode()
+        self.assertIn("*.bat text eol=crlf", attrs)
+        self.assertIn("*.ps1 text eol=crlf", attrs)
+
+    def test_windows_ps1_encoding(self):
+        """Windows PowerShell 5.1 要有 BOM 才會把檔案當 UTF-8 讀，中文訊息才不會變亂碼"""
+        for name in ("windows/update.ps1", "windows/start.ps1", "windows/_common.ps1"):
+            raw = self._win(name)
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), name)
+            self.assertNotIn(b"\n", raw.replace(b"\r\n", b""), name)
+
+    def test_windows_update_steps_are_safe(self):
+        text = self._win("windows/update.ps1").decode("utf-8-sig")
+        for step in ("git pull --ff-only", "-m venv .venv", "pip install", "-r windows\\requirements.txt",
+                     "manage.py migrate --noinput", "manage.py check", "Restart-Site", "Ensure-Admin $PSCommandPath"):
+            self.assertIn(step, text)
+        for danger in ("reset --hard", "Remove-Item", "db.sqlite3"):
+            self.assertNotIn(danger, text)                              # 不會刪資料或蓋掉本機修改
+
+    def test_windows_serve_is_safe_mode(self):
+        """windows/serve.py：跟 demo.sh 一樣用安全模式，只聽 127.0.0.1（讓 Tailscale Funnel 轉進來）"""
+        text = self._win("windows/serve.py").decode("utf-8")
+        for need in ('"DJANGO_DEBUG", "0"', '"localhost,127.0.0.1,.ts.net"', '"https://*.ts.net"',
+                     '"DJANGO_SSL_REDIRECT", "0"', 'host="127.0.0.1"', "from waitress import serve",
+                     '"migrate"', '"collectstatic"', "parent.parent"):
             self.assertIn(need, text)
         self.assertNotIn("0.0.0.0", text)
-        self.assertNotIn("db.sqlite3", text)
+        reqs = self._win("windows/requirements.txt").decode()
+        for pkg in ("-r ../requirements.txt", "waitress", "whitenoise"):
+            self.assertIn(pkg, reqs)
+
+    def test_windows_task_points_to_this_folder(self):
+        """工作排程器 BPHelper 要改成指向新資料夾，只改動作、不重建工作"""
+        text = self._win("windows/_common.ps1").decode("utf-8-sig")
+        self.assertIn("$TaskName = 'BPHelper'", text)
+        self.assertIn("windows\\serve.py", text)
+        self.assertIn("Set-ScheduledTask -TaskName $TaskName -Action $action", text)
+        self.assertNotIn("Unregister-ScheduledTask", text)
+        self.assertIn('"`"$scriptPath`""', text)                     # 提權後重新執行的是呼叫的那支腳本
 
     def test_site_name_is_short(self):
         """網站名稱統一叫「血壓小幫手」"""

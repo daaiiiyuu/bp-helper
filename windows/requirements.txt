@@ -1,0 +1,4 @@
+# Windows 上線用（windows/serve.py）額外需要的套件；update_windows.bat 會自動安裝
+-r ../requirements.txt
+waitress>=3.0     # Windows 可用的正式 WSGI 伺服器
+whitenoise>=6.6   # 提供 CSS／JS／語音等靜態檔
