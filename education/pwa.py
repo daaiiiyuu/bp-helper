@@ -20,7 +20,8 @@ def manifest(request):
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#f5fafa",
+        # 從主畫面打開時，Android 會用這個顏色＋圖示顯示啟動畫面；用品牌色，不要接近白色（看起來像當掉）
+        "background_color": "#0e7c80",
         "theme_color": "#0e7c80",
         "icons": [
             {"src": static("icons/icon-192.png"), "sizes": "192x192", "type": "image/png"},

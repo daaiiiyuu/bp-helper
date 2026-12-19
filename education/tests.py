@@ -777,6 +777,27 @@ class InterfaceStyleTests(TestCase):
         self.assertNotIn("Unregister-ScheduledTask", text)
         self.assertIn('"`"$scriptPath`""', text)                     # 提權後重新執行的是呼叫的那支腳本
 
+    def test_page_loading_indicator(self):
+        """換頁時的「載入中…」：每頁都有載入，JS 行為用 Node 測（電腦沒有 Node.js 就只檢查有載入）"""
+        import shutil, subprocess
+        from django.conf import settings as dj
+        html = self.client.get(reverse("education:home")).content.decode()
+        self.assertIn("js/loading.js", html)
+        css = (_Path(dj.BASE_DIR) / "static" / "css" / "site.css").read_text(encoding="utf-8")
+        self.assertIn(".page-loading", css)
+        self.assertIn("prefers-reduced-motion", css)                 # 不喜歡動畫的人不會一直轉
+        node = shutil.which("node")
+        if node:
+            out = subprocess.run([node, str(_Path(dj.BASE_DIR) / "education" / "js_tests" / "loading.test.js")],
+                                 capture_output=True, text=True, timeout=30)
+            self.assertEqual(out.returncode, 0, out.stderr)
+
+    def test_splash_color_is_brand_not_white(self):
+        """從主畫面打開時 Android 用 background_color 當啟動畫面，接近白色看起來像當掉"""
+        m = self.client.get(reverse("manifest")).json()
+        self.assertEqual(m["background_color"], "#0e7c80")
+        self.assertEqual(m["theme_color"], "#0e7c80")
+
     def test_site_name_is_short(self):
         """網站名稱統一叫「血壓小幫手」"""
         html = self.client.get(reverse("education:home")).content.decode()
